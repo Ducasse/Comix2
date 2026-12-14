@@ -1,20 +1,17 @@
 "
-I am a CBComixApplication for tests: I never open dialogs. I record the confirmations and informations asked, and answer confirmations with a fixed answer.
+I am a `CBComixApplication` that never opens a dialog, so that presenters can be driven by tests without a user.
 
-Responsibility:
-- replace modal dialogs so that presenters can be driven headless.
+I answer every confirmation with a fixed answer (`confirmAnswer:`, true by default) and record the text of each confirmation and information asked (`messages`).
 
-Collaborators:
-- CBComixUITestCase and its subclasses.
+## Examples
 
-Public API and Key Messages:
-	app := CBTestComixApplication on: aLibrary.
-	app confirmAnswer: false.
-	app messages. ""the texts shown to the user""
+```
+CBTestComixApplication instanceDeclining
+```
 
-Internal Representation:
-	confirmAnswer: <Boolean> the answer to every confirmation (true by default)
-	messages: <OrderedCollection of String> the confirmations and informations asked
+## Usage
+
+`CBComixUITestCase>>setUp` creates me on its library with `on:`; its subclasses set the answer before the action they check and read `messages` afterwards.
 "
 Class {
 	#name : 'CBTestComixApplication',
@@ -27,6 +24,16 @@ Class {
 	#package : 'CBComix-UI-Tests',
 	#tag : 'Support'
 }
+
+{ #category : 'instances' }
+CBTestComixApplication class >> instanceDeclining [
+	"An application on the sample library that answers no to every confirmation."
+
+	<sampleInstance>
+	^ (self on: CBLibrary instanceSample)
+		  confirmAnswer: false;
+		  yourself
+]
 
 { #category : 'dialogs' }
 CBTestComixApplication >> confirm: aString [

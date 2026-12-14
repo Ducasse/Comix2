@@ -1,23 +1,21 @@
 "
-I am one line of the album list of CBSeriesPresenter: either an owned album, or a placeholder (a range of missing numbers, or the 'unnumbered' heading).
+I am one line of the album list of `CBSeriesPresenter`: either an owned album, or a placeholder (a range of missing numbers, or the heading of the unnumbered albums).
 
-Responsibility:
-- give the text to display,
-- tell whether I am a placeholder (shown greyed, no action),
-- give access to my album only when I have one.
+I give the text to show (`label`) and tell whether I am a placeholder (`isPlaceholder`), shown greyed and without action. `withAlbumDo:` gives my album only when I have a real one.
 
-Collaborators:
-- CBSeriesPresenter builds me from a CBSeries; CBAlbum.
+## Examples
 
-Public API and Key Messages:
-	(CBSeriesLine album: anAlbum) label.
-	(CBSeriesLine missing: (9 to: 11)) label. ""'— 9–11 missing —'""
-	aLine withAlbumDo: [ :album | ... ]
+```
+CBSeriesLine exampleLinesOfAsterix
+```
 
-Internal Representation:
-	label: <String> the displayed text
-	album: <CBAlbum> my album, only meaningful when isPlaceholder is false
-	isPlaceholder: <Boolean>
+## Design Rationale
+
+- Placeholders hold a fresh `CBAlbum` that belongs to no library, so I never hold nil. Clients must go through `withAlbumDo:` to reach a real album.
+
+## Usage
+
+`CBSeriesPresenter class>>linesFor:` creates the lines of a series with `album:`, `missing:` and `heading:`; `CBSeriesPresenter class>>summaryFor:` uses `rangeText:`. Lines are immutable and rebuilt at each refresh.
 "
 Class {
 	#name : 'CBSeriesLine',
@@ -43,10 +41,32 @@ CBSeriesLine class >> album: anAlbum [
 		  placeholder: false
 ]
 
+{ #category : 'examples' }
+CBSeriesLine class >> exampleLinesOfAsterix [
+	"Inspect the lines shown for Astérix: owned albums interleaved with missing ranges."
+
+	<example>
+	^ (CBSeriesPresenter linesFor: CBSeries instanceAsterix) inspect
+]
+
 { #category : 'instance creation' }
 CBSeriesLine class >> heading: aString [
 
 	^ self new setLabel: '— ' , aString , ' —' album: CBAlbum new placeholder: true
+]
+
+{ #category : 'instances' }
+CBSeriesLine class >> instanceAlbum [
+
+	<sampleInstance>
+	^ self album: CBAlbum instanceAsterixLeGaulois
+]
+
+{ #category : 'instances' }
+CBSeriesLine class >> instanceMissing [
+
+	<sampleInstance>
+	^ self missing: (5 to: 8)
 ]
 
 { #category : 'instance creation' }

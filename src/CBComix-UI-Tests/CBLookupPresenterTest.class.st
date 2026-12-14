@@ -1,5 +1,5 @@
 "
-I test CBLookupPresenter.
+I test `CBLookupPresenter` without opening it: sorting, accent and word-order insensitive search, removal and refresh when the library changes.
 "
 Class {
 	#name : 'CBLookupPresenterTest',

@@ -1,6 +1,28 @@
 "
-I am the common protocol of collections of albums: the owned book collection and the projections built on it.
-My subclasses define #albums.
+I am the abstract common protocol of collections of albums: querying (`albumsMatching:`, `albumsOfSeries:`, `albumsWithTag:`, `albumsSortedBy:`), enumerating and deriving projections (`projectionNamed:rule:`).
+
+My subclasses only define where the albums come from (`albums`): `CBBookCollection` stores them, `CBProjection` computes them from another container.
+
+## Examples
+
+```
+CBBookCollection instanceSample
+CBProjection exampleBelgianAlbums
+```
+
+## Design Rationale
+
+- A projection answers the same protocol as the collection it is built on, so a projection can itself be the source of another projection, and the UI can display either without knowing which it has.
+
+## Usage
+
+Who creates containers and who uses them:
+
+1. `CBLibrary>>initialize` creates the owned `CBBookCollection`; `CBLibrary>>addAlbum:` and `removeAlbum:` change it.
+2. `CBLibrary>>rebuildProjections` creates one `CBProjection` per tag with `projectionNamed:rule:` on the owned collection.
+3. `CBLookupPresenter>>refresh` reads the albums of the owned collection; `CBXMLExporter>>writeOn:` writes them sorted by entry number.
+
+`albums` answers a new collection each time: changing it does not change me.
 "
 Class {
 	#name : 'CBAlbumContainer',
@@ -12,6 +34,14 @@ Class {
 	#package : 'CBComix',
 	#tag : 'Core'
 }
+
+{ #category : 'instances' }
+CBAlbumContainer class >> instanceSample [
+	"Subclasses answer one of their own instances."
+
+	<sampleInstance>
+	^ CBBookCollection instanceSample
+]
 
 { #category : 'testing' }
 CBAlbumContainer class >> isAbstract [

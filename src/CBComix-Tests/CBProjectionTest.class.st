@@ -1,3 +1,7 @@
+"
+I test `CBProjection`: projections share their albums with their source, follow its changes and can be chained.
+setUp builds a library with three series tagged #belgian or #usa and one album in each.
+"
 Class {
 	#name : 'CBProjectionTest',
 	#superclass : 'TestCase',

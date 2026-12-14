@@ -1,3 +1,6 @@
+"
+I test `CBWantedAlbum`, in particular that series names are compared ignoring case and surrounding spaces. Buying a wanted album is covered by `CBLibraryTest`.
+"
 Class {
 	#name : 'CBWantedAlbumTest',
 	#superclass : 'TestCase',

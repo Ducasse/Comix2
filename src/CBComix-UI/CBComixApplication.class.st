@@ -1,43 +1,35 @@
 "
-I am the Spec application managing a comic library. I open the windows of the scenarios and perform every change made through the UI.
+I am the Spec application of a comic library. I open its windows and perform every change made through the UI, so that the windows stay in sync.
 
-Responsibility:
-- open the lookup window, the series window and the modal album editor,
-- create, save and remove albums in my library,
-- announce CBLibraryChanged after each change so that open windows refresh,
-- import the BD.<number>.xml file with the largest number of the image directory, replacing CBLibrary current,
-- ask the user for confirmations (overridden in tests).
+My windows are the lookup window (`CBLookupPresenter`), the series window (`CBSeriesPresenter`) and the modal album editor (`CBAlbumEditorPresenter`). After each change of my library I announce `CBLibraryChanged`, and the open windows refresh.
 
-CBComixApplication default is the application shared by the world menu entries, so that their windows refresh each other.
+## Examples
 
-Collaborators:
-- CBLibrary (the model), CBLookupPresenter, CBSeriesPresenter, CBAlbumEditorPresenter, CBLibraryChanged.
+```
+CBComixApplication exampleLookupAndSeries
+```
 
-Public API and Key Messages:
-	CBComixApplication new run. ""on CBLibrary current""
-	(CBComixApplication on: aLibrary) openSeries.
-	app removeAlbum: anAlbum.
-	app whenLibraryChangedDo: [ ... ] for: aSubscriber.
+## Design Rationale
 
-Internal Representation:
-	library: <CBLibrary> the library I manage
-	announcer: <Announcer> announces CBLibraryChanged
-	
+- Presenters never change the library themselves: they call `createAlbumFrom:`, `saveAlbum:from:` or `removeAlbum:`. This keeps the change announcement in one place.
+- Confirmations go through `confirm:` and `inform:` of the application, so that a subclass can answer them without opening a dialog (`CBTestComixApplication`).
+- `importXMLFile:` replaces my library and `CBLibrary current` instead of adding to them, because importing twice would duplicate every album.
 
-### How to load a file
+## Usage
 
-To load into the library the UI uses (CBLibrary current):
+1. `CBComixApplication class>>default` is the application shared by the Comix world menu entries (`menuCommandOn:`), so that windows opened from the menu refresh each other. `CBComixApplication new run` opens the lookup window on `CBLibrary current`; `CBComixApplication on: aLibrary` works on another library.
+2. Presenters reach me as their application and subscribe with `whenLibraryChangedDo:for:`; they unsubscribe (`unsubscribe:`) when their window closes.
+3. The Import XML menu entry sends `importLatestXMLFile`: it reads the BD.<number>.xml file of the image directory with the largest number.
 
+To load a file into the library used by the UI from a playground:
+
+```
 CBLibrary reset.
 (CBXMLImporter on: CBLibrary current) importFile: '/path/to/comix.xml' asFileReference.
-CBComixApplication new run.
+CBComixApplication new run
+```
 
-- CBLibrary reset starts from an empty library. Skip it and the import adds to what's already there, so loading the same file twice duplicates every album.
-- If a lookup or series window is already open, click Refresh in it. Changes made from a script don't send the change announcement, as we decided in Q10.
-
-To load the file into a separate library without touching current:
-
-(CBComixApplication on: (CBLibrary fromXMLFile: '/path/to/comix.xml' asFileReference)) run.
+Without `CBLibrary reset`, the import adds to the current library. Changes made from a script announce nothing: click Refresh in the open windows.
 "
 Class {
 	#name : 'CBComixApplication',
@@ -59,6 +51,25 @@ CBComixApplication class >> default [
 	"The application shared by the world menu entries, so that its windows refresh each other."
 
 	^ default ifNil: [ default := self new ]
+]
+
+{ #category : 'examples' }
+CBComixApplication class >> exampleLookupAndSeries [
+	"Open the lookup and the series windows of one application: a change made in one refreshes the other."
+
+	<example>
+	| app |
+	app := self instanceSample.
+	app openLookup.
+	^ app openSeriesOn: (app library seriesNamed: 'Astérix')
+]
+
+{ #category : 'instances' }
+CBComixApplication class >> instanceSample [
+	"An application on the sample library, so that its windows do not touch CBLibrary current."
+
+	<sampleInstance>
+	^ self on: CBLibrary instanceSample
 ]
 
 { #category : 'import' }

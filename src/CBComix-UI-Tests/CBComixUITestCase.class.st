@@ -1,5 +1,5 @@
 "
-I am the abstract superclass of the UI tests. I build a small library: Astérix 1, 4, 9 and an unnumbered album by Goscinny and Uderzo, and Gaston 1 by Franquin, served by a CBTestComixApplication.
+I am the abstract superclass of the UI tests. setUp builds a small library (Astérix 1, 4, 9 and an unnumbered album by Goscinny and Uderzo, Gaston 1 by Franquin) served by a `CBTestComixApplication`, so that presenters are driven without opening windows or dialogs.
 "
 Class {
 	#name : 'CBComixUITestCase',

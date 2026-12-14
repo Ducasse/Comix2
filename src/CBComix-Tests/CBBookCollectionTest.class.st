@@ -1,3 +1,7 @@
+"
+I test `CBBookCollection` and, through it, the protocol inherited from `CBAlbumContainer`.
+setUp builds a collection with Gaston 9 and 10 (series tagged #belgian) and Blake et Mortimer 1, whose entry numbers differ from their insertion order.
+"
 Class {
 	#name : 'CBBookCollectionTest',
 	#superclass : 'TestCase',

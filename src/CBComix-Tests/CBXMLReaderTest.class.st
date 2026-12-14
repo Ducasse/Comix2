@@ -1,3 +1,6 @@
+"
+I test `CBFlatManualXMLReader`: reading elements and attributes, and encoding and decoding attribute values.
+"
 Class {
 	#name : 'CBXMLReaderTest',
 	#superclass : 'TestCase',

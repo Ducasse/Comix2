@@ -1,6 +1,26 @@
 "
-I am a minimal reader for the flat XML format of the collection (no external XML parser is needed).
-I return, for each element, an association tagName -> Dictionary of attributes. Nesting and text are ignored.
+I am a minimal reader for the flat XML format of the collection, so that no XML parser is needed.
+
+`elementsIn:` answers, for each element, an association from its tag name to a Dictionary of its attributes. Nesting and text are ignored; processing instructions, comments and closing tags are skipped.
+
+## Examples
+
+```
+CBFlatManualXMLReader exampleElements
+```
+
+## Design Rationale
+
+- The collection files contain only empty elements with attributes, one per album. A full XML parser would add a dependency for no gain.
+- I also own the encoding of attribute values (`encode:` and `decode:` on the class side), so that `CBXMLExporter` and I agree on the escaped characters.
+
+## Usage
+
+`CBXMLImporter>>importString:` creates me and sends `elementsIn:`. I hold no state and can be reused.
+
+## Invariants and Assumptions
+
+- Attribute values are quoted, with single or double quotes. Other XML features (CDATA, character references other than the five predefined entities, nested elements) are not supported.
 "
 Class {
 	#name : 'CBFlatManualXMLReader',
@@ -24,6 +44,21 @@ CBFlatManualXMLReader class >> encode: aString [
 	^ (((aString copyReplaceAll: '&' with: '&amp;') copyReplaceAll: '<' with: '&lt;') copyReplaceAll: '>' with: '&gt;')
 		  copyReplaceAll: '"'
 		  with: '&quot;'
+]
+
+{ #category : 'examples' }
+CBFlatManualXMLReader class >> exampleElements [
+	"Inspect the elements read from the XML of the sample library: one association per element."
+
+	<example>
+	^ (self instanceDefault elementsIn: CBXMLExporter instanceSample contents) inspect
+]
+
+{ #category : 'instances' }
+CBFlatManualXMLReader class >> instanceDefault [
+
+	<sampleInstance>
+	^ self new
 ]
 
 { #category : 'reading' }

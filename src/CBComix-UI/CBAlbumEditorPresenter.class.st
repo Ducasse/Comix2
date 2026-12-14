@@ -1,30 +1,29 @@
 "
-I am the modal album editor, used both to enter new albums and to edit an existing one.
+I am the modal album editor, used both to enter new albums (entry mode) and to edit an existing one.
 
-Responsibility:
-- hold the edited values in my fields (the album is untouched until Save; Cancel discards),
-- complete series, publisher and author names from the library registries (accent insensitive),
-- ask before creating a series, publisher or author that does not exist yet,
-- in entry mode, 'Save & next' keeps series, publisher, authors and original, increments the number and clears the rest.
+My fields complete series, publisher and author names from the registries of the library, ignoring case and accents. Save asks before creating a series, publisher or author that does not exist yet, and requires a series. In entry mode, ""Save & next"" saves and prepares the next album of the same run: it keeps series, publisher, authors and original, increments the number and clears the rest.
 
-Collaborators:
-- CBComixApplication performs the save; CBLibrary, CBAlbum.
+## Examples
 
-Public API and Key Messages:
-	app openNewAlbumEditor.
-	app openEditorOn: anAlbum.
-	anEditor save. ""answers true when saved""
-	anEditor applyTo: anAlbum.
+```
+CBAlbumEditorPresenter exampleEditing
+CBAlbumEditorPresenter exampleNewAlbum
+```
 
-Internal Representation:
-	album: <CBAlbum> the edited album (a fresh one in entry mode)
-	isNew: <Boolean> true in entry mode
-	titleField, numberField, yearField, seriesField, publisherField, authorField: <SpTextInputFieldPresenter>
-	originalCheckBox: <SpCheckBoxPresenter>
-	notesText: <SpTextPresenter>
-	authorList: <SpListPresenter> of author names
-	addAuthorButton, removeAuthorButton: <SpButtonPresenter>
-	entryLabel: <SpLabelPresenter> read-only entry number and date
+## Design Rationale
+
+- I hold the edited values in my fields only: the album is untouched until Save, so Cancel needs no undo.
+- I do not change the library myself: `save` hands over to my application (`CBComixApplication>>createAlbumFrom:` or `saveAlbum:from:`), which calls back `applyTo:` to copy my values into the album.
+- Confirming new names avoids duplicates created by a typo, since registries are keyed by the exact name.
+
+## Usage
+
+`CBComixApplication>>newAlbumEditor` (entry mode, `beNewAlbum`) and `CBComixApplication>>editorOn:` (`edit:`) create me; `openNewAlbumEditor` and `openEditorOn:` open me as a modal dialog. They are reached from the lookup window (New album button, double click), the series window (double click) and the world menu. An editor is used for one dialog.
+
+## Implementation Notes
+
+- An author typed in the author field but not added yet is added when saving (`addPendingAuthor`).
+- `integerFrom:` keeps only the digits of a number field: text without digits means 0, unknown.
 "
 Class {
 	#name : 'CBAlbumEditorPresenter',
@@ -49,6 +48,44 @@ Class {
 	#package : 'CBComix-UI',
 	#tag : 'Presenters'
 }
+
+{ #category : 'examples' }
+CBAlbumEditorPresenter class >> exampleEditing [
+	"Open the editor on an existing album, as a non modal dialog."
+
+	<example>
+	^ self instanceEditing openDialog
+]
+
+{ #category : 'examples' }
+CBAlbumEditorPresenter class >> exampleNewAlbum [
+	"Open the editor in entry mode, with its 'Save & next' button, as a non modal dialog."
+
+	<example>
+	^ self instanceNewAlbum openDialog
+]
+
+{ #category : 'instances' }
+CBAlbumEditorPresenter class >> instanceEditing [
+	"An editor on Astérix 1 of the sample library."
+
+	<sampleInstance>
+	| app |
+	app := CBComixApplication instanceSample.
+	^ (self newApplication: app)
+		  edit: (app library owned detect: [ :each | each number = 1 ] ifNone: [ CBAlbum new ]);
+		  yourself
+]
+
+{ #category : 'instances' }
+CBAlbumEditorPresenter class >> instanceNewAlbum [
+	"An editor in entry mode on the sample library."
+
+	<sampleInstance>
+	^ (self newApplication: CBComixApplication instanceSample)
+		  beNewAlbum;
+		  yourself
+]
 
 { #category : 'parsing' }
 CBAlbumEditorPresenter class >> integerFrom: aString [

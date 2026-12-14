@@ -1,3 +1,6 @@
+"
+I test `CBSeries`: its album list, tags, one-shots and the computation of missing numbers and ranges.
+"
 Class {
 	#name : 'CBSeriesTest',
 	#superclass : 'TestCase',

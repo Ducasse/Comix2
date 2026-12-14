@@ -1,3 +1,7 @@
+"
+I test `CBXMLImporter` on XML strings in the historical format and in format 2: albums, wanted albums, defaults for missing attributes, shared series and authors, tags and projections.
+`testImportRealCollection` reads the real collection file BD.362.xml of the image directory and is skipped when the file is not there.
+"
 Class {
 	#name : 'CBXMLImporterTest',
 	#superclass : 'TestCase',

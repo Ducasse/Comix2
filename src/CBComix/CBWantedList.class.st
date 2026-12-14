@@ -1,5 +1,15 @@
 "
-I hold the albums I am looking for (CBWantedAlbum). I share nothing with the owned collection.
+I hold the albums looked for (`CBWantedAlbum`). I share nothing with the owned collection.
+
+## Examples
+
+```
+CBWantedList instanceSample
+```
+
+## Usage
+
+`CBLibrary>>initialize` creates me; `CBLibrary>>addWanted:` and `CBLibrary>>acquire:` change me; `CBXMLExporter>>writeOn:` writes my entries. `add:` ignores an entry I already hold, and `entries` answers a copy.
 "
 Class {
 	#name : 'CBWantedList',
@@ -11,6 +21,16 @@ Class {
 	#package : 'CBComix',
 	#tag : 'Core'
 }
+
+{ #category : 'instances' }
+CBWantedList class >> instanceSample [
+
+	<sampleInstance>
+	^ self new
+		  add: CBWantedAlbum instanceSerpeDOr;
+		  add: (CBWantedAlbum seriesName: 'Gaston' number: 2);
+		  yourself
+]
 
 { #category : 'adding' }
 CBWantedList >> add: aWantedAlbum [

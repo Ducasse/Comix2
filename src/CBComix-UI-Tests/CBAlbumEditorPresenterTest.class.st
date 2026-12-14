@@ -1,5 +1,5 @@
 "
-I test CBAlbumEditorPresenter.
+I test `CBAlbumEditorPresenter` without opening it: loading an album, the author list, confirmation of new names, the required series, Save & next, and that Cancel leaves the album untouched.
 "
 Class {
 	#name : 'CBAlbumEditorPresenterTest',

@@ -1,7 +1,27 @@
 "
-I import albums and wanted albums from the XML format into a library.
-I read both the historical format (BD.xxx.xml) and the format written by CBXMLExporter (format=""2"").
-In the historical format, authors not written as 'Last, First and ...' are split on spaces (best guess).
+I import albums and wanted albums from the XML format into a `CBLibrary`.
+
+I read both the historical format (BD.xxx.xml files) and the format written by `CBXMLExporter` (format=""2"" on the Base element). Each element read by `CBFlatManualXMLReader` is dispatched by its tag name (`handlers`): Base sets the format, bd adds a `CBAlbum`, wanted adds a `CBWantedAlbum`; other elements are ignored.
+
+## Examples
+
+```
+CBXMLImporter exampleRoundTrip
+```
+
+## Design Rationale
+
+- I add to the library I am given and never empty it: importing the same file twice duplicates every album. To replace a library, import into a new one (`CBLibrary class>>fromXMLFile:`).
+- Series, publishers and authors are resolved through the registries of the library, so entries of the same series share one `CBSeries`. A series is complete as soon as one of its entries says so.
+- Missing or malformed attributes take default values (empty text, 0 for numbers, today for the entry date) rather than failing: the historical files are not regular.
+
+## Usage
+
+`CBLibrary class>>fromXMLFile:` creates me on a new library and sends `importFile:`; it is used by `CBComixApplication>>importXMLFile:`. `importString:` rebuilds the projections of the library at the end. An importer is meant for one import: it remembers the format of the file it read.
+
+## Implementation Notes
+
+- Authors: in format 2, and in historical entries containing a comma, authors are separated by ' and '. Other historical entries are split on spaces, a best guess that splits a first name from a last name.
 "
 Class {
 	#name : 'CBXMLImporter',
@@ -14,6 +34,24 @@ Class {
 	#package : 'CBComix',
 	#tag : 'ImportExport'
 }
+
+{ #category : 'examples' }
+CBXMLImporter class >> exampleRoundTrip [
+	"Import the XML written for the sample library into an empty library and inspect the result."
+
+	<example>
+	| importer |
+	importer := self instanceOnEmptyLibrary.
+	importer importString: CBXMLExporter instanceSample contents.
+	^ importer library inspect
+]
+
+{ #category : 'instances' }
+CBXMLImporter class >> instanceOnEmptyLibrary [
+
+	<sampleInstance>
+	^ self on: CBLibrary new
+]
 
 { #category : 'instance creation' }
 CBXMLImporter class >> on: aLibrary [

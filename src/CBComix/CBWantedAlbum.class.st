@@ -1,6 +1,22 @@
 "
-I represent an album I am looking for. I am text only: I do not refer to shared series, authors or publishers.
-A number of 0 means unknown.
+I represent an album I am looking for: a series name, a number, a title and notes.
+
+## Examples
+
+```
+CBWantedAlbum instanceSerpeDOr
+```
+
+## Design Rationale
+
+- I am text only: I do not refer to a `CBSeries`, so wanting an album creates no series in the library. `isInSeriesNamed:` compares series names trimmed and lowercase, like the library registries.
+
+## Usage
+
+1. `CBXMLImporter>>importWanted:` creates me from a wanted element and adds me to the `CBWantedList` of the library.
+2. `CBLibrary>>acquire:` turns me into a `CBAlbum` of the owned collection and removes me from the wanted list.
+
+The UI does not show or edit wanted albums yet. A number of 0 means unknown.
 "
 Class {
 	#name : 'CBWantedAlbum',
@@ -15,6 +31,15 @@ Class {
 	#package : 'CBComix',
 	#tag : 'Core'
 }
+
+{ #category : 'instances' }
+CBWantedAlbum class >> instanceSerpeDOr [
+
+	<sampleInstance>
+	^ (self seriesName: 'Astérix' number: 2)
+		  title: 'La Serpe d''or';
+		  yourself
+]
 
 { #category : 'instance creation' }
 CBWantedAlbum class >> seriesName: aString number: anInteger [

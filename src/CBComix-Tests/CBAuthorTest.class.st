@@ -1,3 +1,6 @@
+"
+I test `CBAuthor`. Its uniqueness per name is covered by `CBLibraryTest`.
+"
 Class {
 	#name : 'CBAuthorTest',
 	#superclass : 'TestCase',

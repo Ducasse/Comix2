@@ -1,3 +1,7 @@
+"
+I test `CBLibrary`: registries unique by normalized name, keeping series album lists in sync, entry numbers, acquiring wanted albums, projections, normalization, and the STON and XML round trips.
+The round trips write to a memory file system. `testCurrent` only reads `CBLibrary current` and does not change it.
+"
 Class {
 	#name : 'CBLibraryTest',
 	#superclass : 'TestCase',

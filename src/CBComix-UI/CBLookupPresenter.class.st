@@ -1,27 +1,27 @@
 "
-I am the ""Do I have it?"" window: a search field over a sortable table of all owned albums.
+I am the ""Do I have it?"" window: a search field over a sortable table of the owned albums of the library.
 
-Responsibility:
-- filter the owned albums while typing (words, case and accent insensitive, debounced),
-- show Series | No. | Title | Authors | Year | Original, sorted by series then number,
-- show the count of matching albums over the total,
-- open the editor (double click, menu), the series window, remove an album, create a new one.
+While the user types, I keep the albums matching every word of the search, ignoring case and accents (`CBAlbum>>matchesQuery:`), sorted by series then number, and show how many albums match over the total. From the table, the user edits an album (double click or menu), opens its series, or removes it; a button creates a new album.
 
-Collaborators:
-- CBComixApplication (my application) performs every action and tells me to refresh,
-- CBLibrary, CBAlbum.
+## Examples
 
-Public API and Key Messages:
-	(CBLookupPresenter newApplication: app) open.
-	aLookup searchFor: 'asterix goscinny'.
-	aLookup refresh.
+```
+CBLookupPresenter exampleSearch
+```
 
-Internal Representation:
-	searchField: <SpTextInputFieldPresenter>
-	table: <SpTablePresenter> of CBAlbum
-	countLabel: <SpLabelPresenter> 'n / total albums'
-	newButton, refreshButton: <SpButtonPresenter>
-	searchGeneration: <Integer> incremented at each keystroke, used to debounce the search
+## Design Rationale
+
+- The search is debounced (`scheduleSearch`): it runs 200 ms after the last key, so that typing stays fluid with thousands of albums. `searchFor:` searches at once.
+- Sorting normalizes each series name once (`sortedBySeriesAndNumber:`), not at each comparison.
+- Every action is delegated to my application (`CBComixApplication`), which changes the library and makes me refresh.
+
+## Usage
+
+`CBComixApplication>>openLookup` creates and opens me; it is also what the application opens when it starts. I subscribe to `CBLibraryChanged` and unsubscribe when my window closes. The class-side `numberText:` and `authorsText:` are also used by `CBAlbumEditorPresenter`.
+
+## Implementation Notes
+
+- `searchGeneration` counts the keystrokes: a delayed search runs only if no key was typed since it was scheduled.
 "
 Class {
 	#name : 'CBLookupPresenter',
@@ -43,6 +43,23 @@ Class {
 CBLookupPresenter class >> authorsText: anAlbum [
 
 	^ ', ' join: (anAlbum authors collect: [ :each | each name ])
+]
+
+{ #category : 'examples' }
+CBLookupPresenter class >> exampleSearch [
+	"Open the lookup window on the sample library, searching 'asterix goscinny'."
+
+	<example>
+	^ self instanceSample
+		  searchFor: 'asterix goscinny';
+		  open
+]
+
+{ #category : 'instances' }
+CBLookupPresenter class >> instanceSample [
+
+	<sampleInstance>
+	^ self newApplication: CBComixApplication instanceSample
 ]
 
 { #category : 'printing' }

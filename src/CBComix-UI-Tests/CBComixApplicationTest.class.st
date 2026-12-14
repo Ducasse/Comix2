@@ -1,5 +1,6 @@
 "
-I test CBComixApplication.
+I test `CBComixApplication`: creating and removing albums with and without confirmation, unsubscribing, finding the latest BD.<number>.xml file and importing it.
+Import tests use a memory file system; `testImportXMLFileReplacesLibrary` restores `CBLibrary current` after replacing it.
 "
 Class {
 	#name : 'CBComixApplicationTest',

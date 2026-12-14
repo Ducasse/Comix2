@@ -1,25 +1,22 @@
 "
-I am the series window used to check gaps: a searchable list of series and, for the selected series, its owned albums with the missing numbers.
+I am the series window, used to check the gaps of a series: a filterable list of the series and, for the selected series, its owned albums with the missing numbers.
 
-Responsibility:
-- list the series (name, owned count, complete check) filtered while typing,
-- list the albums of the selected series by number, with greyed lines for missing ranges and the unnumbered albums at the end,
-- summarize the missing numbers (e.g. 'Missing: 3, 7, 9–11'),
-- open the editor on an album.
+The album list (`CBSeriesLine`) shows the owned albums by number, greyed lines for the missing ranges in between, then the unnumbered albums under a heading. A summary line lists the missing numbers. Double clicking an album opens the editor.
 
-Collaborators:
-- CBComixApplication, CBLibrary, CBSeries, CBSeriesLine.
+## Examples
 
-Public API and Key Messages:
-	(CBSeriesPresenter newApplication: app) open.
-	aSeriesPresenter selectSeries: aSeries.
-	aSeriesPresenter refresh.
+```
+CBSeriesPresenter exampleAsterixGaps
+```
 
-Internal Representation:
-	seriesFilter: <SpTextInputFieldPresenter>
-	seriesTable: <SpTablePresenter> of CBSeries
-	albumList: <SpListPresenter> of CBSeriesLine
-	summaryLabel: <SpLabelPresenter>
+## Design Rationale
+
+- The lines are computed on the class side (`linesFor:`, `summaryFor:`) from a `CBSeries`, so they can be checked without opening a window.
+- Missing ranges are greyed placeholders inside the list rather than a separate list, so that the gaps are seen where they are.
+
+## Usage
+
+`CBComixApplication>>openSeries` creates and opens me; `openSeriesOn:` also selects a series (used by the lookup window). I subscribe to `CBLibraryChanged`, keep the selected series on refresh when it is still listed, and unsubscribe when my window closes.
 "
 Class {
 	#name : 'CBSeriesPresenter',
@@ -34,6 +31,24 @@ Class {
 	#package : 'CBComix-UI',
 	#tag : 'Presenters'
 }
+
+{ #category : 'examples' }
+CBSeriesPresenter class >> exampleAsterixGaps [
+	"Open the series window on Astérix: albums 1, 4 and 9 with the missing ranges 2-3 and 5-8 greyed."
+
+	<example>
+	| presenter |
+	presenter := self instanceSample.
+	presenter selectSeries: (presenter application library seriesNamed: 'Astérix').
+	^ presenter open
+]
+
+{ #category : 'instances' }
+CBSeriesPresenter class >> instanceSample [
+
+	<sampleInstance>
+	^ self newApplication: CBComixApplication instanceSample
+]
 
 { #category : 'lines' }
 CBSeriesPresenter class >> linesFor: aSeries [

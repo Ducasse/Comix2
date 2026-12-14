@@ -1,5 +1,5 @@
 "
-I test CBSeriesPresenter.
+I test `CBSeriesPresenter` without opening it: filtering the series, the lines with gaps and unnumbered albums, and keeping the selection on refresh.
 "
 Class {
 	#name : 'CBSeriesPresenterTest',

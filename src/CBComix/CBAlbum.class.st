@@ -1,6 +1,32 @@
 "
-I represent an album that is owned. I point to my shared series, publisher and authors.
-A number or year of 0 means unknown.
+I represent an album that is owned: title, number in its series, year, original edition or not, notes, and the entry number and date it was registered with.
+
+I point to shared objects of the library: my `CBSeries`, my `CBPublisher` and my `CBAuthor`s. My tags are those of my series. `matchesQuery:` tells whether every word of a query appears in my title, series name or author names, ignoring case and accents.
+
+## Examples
+
+```
+CBAlbum instanceAsterixLeGaulois
+```
+
+## Design Rationale
+
+- Tags belong to the series, not to the album: all albums of a series are classified the same way, and tagging a series once retags all its albums.
+- A number or a year of 0 means unknown (`hasNumber`, `hasYear`), rather than nil, so that sorting and printing need no nil checks.
+
+## Usage
+
+1. Albums are created by `CBXMLImporter>>importAlbum:` when a file is imported, by `CBComixApplication>>createAlbumFrom:` when the album editor saves a new album, and by `CBLibrary>>acquire:` when a wanted album is bought.
+2. `CBLibrary>>addAlbum:` registers me in the owned collection and in my series; `CBLibrary>>removeAlbum:` removes me from both.
+3. `CBAlbumEditorPresenter>>applyTo:` changes my values, inside `CBLibrary>>update:with:` so that my series stays consistent.
+
+`CBAlbumEditorPresenter` and `CBSeriesLine` also create albums that are never added to a library: the blank album of entry mode and the placeholder album of a missing range.
+
+Instances are mutable.
+
+## Invariants and Assumptions
+
+- My series is set before I am printed, displayed or searched: a fresh `CBAlbum new` has no series.
 "
 Class {
 	#name : 'CBAlbum',
@@ -21,6 +47,14 @@ Class {
 	#package : 'CBComix',
 	#tag : 'Core'
 }
+
+{ #category : 'instances' }
+CBAlbum class >> instanceAsterixLeGaulois [
+	"Astérix 1, taken from the sample library so that its series, publisher and authors are the shared ones."
+
+	<sampleInstance>
+	^ CBLibrary instanceSample owned detect: [ :each | each title = 'Astérix le Gaulois' ] ifNone: [ self new ]
+]
 
 { #category : 'authors' }
 CBAlbum >> addAuthor: anAuthor [

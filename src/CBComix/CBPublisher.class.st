@@ -1,5 +1,22 @@
 "
-I represent a publisher (the editor attribute in the XML). I am shared through the library registry. A publisher with an empty name stands for an unknown publisher.
+I represent the publisher of albums (the editor attribute of the XML format). I am only a name, shared by all the albums of this publisher.
+
+A publisher with an empty name stands for an unknown publisher (`isUnknown`).
+
+## Examples
+
+```
+CBPublisher instanceDargaud
+CBPublisher instanceUnknown
+```
+
+## Usage
+
+`CBLibrary>>publisherNamed:` creates me the first time a name is used and answers the same instance afterwards; `CBLibrary>>unknownPublisher` answers the shared unknown publisher. `CBXMLImporter>>importAlbum:` and `CBAlbumEditorPresenter>>applyTo:` get publishers this way.
+
+## Implementation Notes
+
+- `CBAlbum>>initialize` sets a fresh unregistered unknown publisher, so that an album always has one; albums of a library get the registered one.
 "
 Class {
 	#name : 'CBPublisher',
@@ -11,6 +28,21 @@ Class {
 	#package : 'CBComix',
 	#tag : 'Core'
 }
+
+{ #category : 'instances' }
+CBPublisher class >> instanceDargaud [
+
+	<sampleInstance>
+	^ self named: 'Dargaud'
+]
+
+{ #category : 'instances' }
+CBPublisher class >> instanceUnknown [
+	"The publisher of an album whose publisher is not known."
+
+	<sampleInstance>
+	^ self new
+]
 
 { #category : 'instance creation' }
 CBPublisher class >> named: aString [

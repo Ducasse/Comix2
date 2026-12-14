@@ -1,10 +1,26 @@
 "
-I export a library to XML, in the historical BD.xxx.xml format extended with:
-- a format=""2"" attribute on Base,
-- a tags attribute on each bd (the tags of its series),
+I export a `CBLibrary` to XML, in the historical BD.xxx.xml format extended with:
+- a format=""2"" attribute on the Base element,
+- a tags attribute on each bd element (the tags of its series),
 - authors joined with ' and ',
 - one wanted element per wanted album.
-CBXMLImporter reads my output back.
+
+`CBXMLImporter` reads my output back, so an export followed by an import gives an equivalent library.
+
+## Examples
+
+```
+CBXMLExporter exampleContents
+```
+
+## Design Rationale
+
+- I write the XML by hand rather than through an XML library: the format is flat (one element per album, attributes only), and `CBFlatManualXMLReader class>>encode:` escapes the attribute values.
+- Albums are written by entry number, so that the file reads like the historical register.
+
+## Usage
+
+`CBLibrary>>exportXMLTo:` creates me and sends `writeTo:`, which replaces the file. `contents` answers the XML as a string. I keep no state but my library and can be reused.
 "
 Class {
 	#name : 'CBXMLExporter',
@@ -16,6 +32,21 @@ Class {
 	#package : 'CBComix',
 	#tag : 'ImportExport'
 }
+
+{ #category : 'examples' }
+CBXMLExporter class >> exampleContents [
+	"Inspect the XML written for the sample library."
+
+	<example>
+	^ self instanceSample contents inspect
+]
+
+{ #category : 'instances' }
+CBXMLExporter class >> instanceSample [
+
+	<sampleInstance>
+	^ self on: CBLibrary instanceSample
+]
 
 { #category : 'instance creation' }
 CBXMLExporter class >> on: aLibrary [

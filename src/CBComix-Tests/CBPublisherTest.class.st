@@ -1,3 +1,6 @@
+"
+I test `CBPublisher`, in particular the unknown publisher (empty name). Its uniqueness per name is covered by `CBLibraryTest`.
+"
 Class {
 	#name : 'CBPublisherTest',
 	#superclass : 'TestCase',

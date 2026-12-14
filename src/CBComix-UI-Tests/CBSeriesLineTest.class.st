@@ -1,5 +1,5 @@
 "
-I test CBSeriesLine.
+I test `CBSeriesLine`: album, missing-range and heading lines and the range text.
 "
 Class {
 	#name : 'CBSeriesLineTest',

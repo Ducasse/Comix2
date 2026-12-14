@@ -1,17 +1,19 @@
 "
-I am announced by CBComixApplication after each action that changed the library (album created, saved or removed).
+I am announced by `CBComixApplication` after each change it made to its library: album created, saved or removed, or library replaced by an import.
 
-Responsibility:
-- tell the open windows that they should refresh what they display.
+## Examples
 
-Collaborators:
-- CBComixApplication announces me; CBLookupPresenter and CBSeriesPresenter subscribe to me.
+```
+CBLibraryChanged instanceDefault
+```
 
-Public API and Key Messages:
-	app announcer when: CBLibraryChanged do: [ :ann | self refresh ] for: self
+## Design Rationale
 
-Internal Representation:
-I carry no data: windows simply recompute their content.
+- I carry no data: windows recompute what they show from the library. This is simpler than describing each change, and fast enough for a personal library.
+
+## Usage
+
+`CBComixApplication>>announceChange` creates and announces me. `CBLookupPresenter` and `CBSeriesPresenter` subscribe through `CBComixApplication>>whenLibraryChangedDo:for:` and refresh.
 "
 Class {
 	#name : 'CBLibraryChanged',
@@ -20,3 +22,10 @@ Class {
 	#package : 'CBComix-UI',
 	#tag : 'Application'
 }
+
+{ #category : 'instances' }
+CBLibraryChanged class >> instanceDefault [
+
+	<sampleInstance>
+	^ self new
+]

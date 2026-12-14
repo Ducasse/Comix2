@@ -1,3 +1,7 @@
+"
+I test `CBAlbum`: defaults, authors, tags taken from its series, printing and query matching.
+setUp builds Gaston 13 in a series tagged #belgian, without a library.
+"
 Class {
 	#name : 'CBAlbumTest',
 	#superclass : 'TestCase',

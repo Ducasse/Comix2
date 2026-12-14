@@ -1,11 +1,32 @@
 "
-I am the root of the model. I own:
-- the registries of series, authors and publishers (unique by normalized name),
-- the owned collection (the main one),
-- the wanted list (independent from owned),
-- the projections, one per tag, rebuilt from owned (they are not saved).
+I am the root of the comic book model: one person's library of albums.
 
-CBLibrary current is the library living in the image.
+I own the registries of the shared objects (`CBSeries`, `CBAuthor`, `CBPublisher`), the owned collection (a `CBBookCollection` named 'owned'), the wanted list (a `CBWantedList`) and one `CBProjection` per series tag. The key messages are `seriesNamed:`, `authorNamed:` and `publisherNamed:`, which find or create a shared object, and `addAlbum:` / `removeAlbum:` / `update:with:`, which change the owned collection.
+
+## Examples
+
+```
+CBLibrary exampleSample
+```
+
+## Design Rationale
+
+- Series, authors and publishers are shared through registries keyed by a normalized name (`CBLibrary class>>normalize:`: trimmed, lowercase), so that two albums of the same series point to the very same `CBSeries`. Accents are kept in the key on purpose: 'Asterix' and 'Astérix' are different registry entries; accent folding (`searchNormalize:`) is used for searching only.
+- The wanted list shares nothing with the owned collection: a wanted album is plain text until `acquire:` turns it into a `CBAlbum` registered in the owned collection.
+- Projections are derived data: `rebuildProjections` recomputes one per tag from the owned collection, and STON persistence skips them (`stonAllInstVarNames`).
+
+## Usage
+
+1. `CBLibrary class>>reset` (run by the class initialization) creates the library living in the image, answered by `CBLibrary current`. `CBComixApplication>>initialize` uses it by default.
+2. `CBLibrary class>>fromXMLFile:` creates a library filled by a `CBXMLImporter`; `CBComixApplication>>importXMLFile:` makes it the current one. `CBLibrary class>>fromSTONFile:` reads one saved with `exportSTONTo:`.
+3. The UI changes the library only through `CBComixApplication` (`createAlbumFrom:`, `saveAlbum:from:`, `removeAlbum:`), which then announces `CBLibraryChanged`. Changes sent from a script announce nothing: open windows need a Refresh.
+
+Instances are mutable and not meant to be shared between processes. Series, authors and publishers are never removed from the registries, even when no album refers to them anymore.
+
+## Invariants and Assumptions
+
+- Every album of the owned collection is also in the album list of its series. `addAlbum:`, `removeAlbum:` and `update:with:` keep this true; changing the series of an album directly (`anAlbum series: aSeries`) breaks it.
+- Entry numbers grow: `nextEntryNumber` answers one more than the highest entry number owned.
 "
 Class {
 	#name : 'CBLibrary',
@@ -74,6 +95,14 @@ CBLibrary class >> current: aLibrary [
 	current := aLibrary
 ]
 
+{ #category : 'examples' }
+CBLibrary class >> exampleSample [
+	"Inspect the sample library: its owned collection, wanted list and one projection per tag."
+
+	<example>
+	^ self instanceSample inspect
+]
+
 { #category : 'persistence' }
 CBLibrary class >> fromSTONFile: aFileReference [
 
@@ -95,6 +124,39 @@ CBLibrary class >> fromXMLFile: aFileReference [
 CBLibrary class >> initialize [
 
 	self reset
+]
+
+{ #category : 'instances' }
+CBLibrary class >> instanceSample [
+	"A small library: Astérix 1, 4 and 9, Gaston 1, and Astérix 2 on the wanted list."
+
+	<sampleInstance>
+	| library |
+	library := self new.
+	(library seriesNamed: 'Astérix')
+		addTag: #humour;
+		addTag: #french.
+	(library seriesNamed: 'Gaston')
+		addTag: #humour;
+		addTag: #belgian.
+	#( #( 'Astérix' 1 'Astérix le Gaulois' 1961 #( 'Goscinny' 'Uderzo' ) )
+	   #( 'Astérix' 4 'Astérix gladiateur' 1964 #( 'Goscinny' 'Uderzo' ) )
+	   #( 'Astérix' 9 'Astérix et les Normands' 1966 #( 'Goscinny' 'Uderzo' ) )
+	   #( 'Gaston' 1 'Gare aux gaffes' 0 #( 'Franquin' ) ) ) do: [ :each |
+			library addAlbum: (CBAlbum new
+					 series: (library seriesNamed: each first);
+					 number: each second;
+					 title: each third;
+					 year: each fourth;
+					 publisher: (library publisherNamed: 'Dargaud');
+					 authors: (each fifth collect: [ :authorName | library authorNamed: authorName ]);
+					 entryNumber: library nextEntryNumber;
+					 yourself) ].
+	library addWanted: ((CBWantedAlbum seriesName: 'Astérix' number: 2)
+			 title: 'La Serpe d''or';
+			 yourself).
+	library rebuildProjections.
+	^ library
 ]
 
 { #category : 'normalizing' }

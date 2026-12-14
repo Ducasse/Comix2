@@ -1,3 +1,6 @@
+"
+I test `CBWantedList`.
+"
 Class {
 	#name : 'CBWantedListTest',
 	#superclass : 'TestCase',

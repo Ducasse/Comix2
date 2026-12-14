@@ -1,3 +1,7 @@
+"
+I test `CBXMLExporter`, including that `CBXMLImporter` reads its output back.
+setUp builds a library with one XIII album whose title and notes contain characters to escape, two authors, two series tags and one wanted album. `testWriteTo` writes to a memory file system.
+"
 Class {
 	#name : 'CBXMLExporterTest',
 	#superclass : 'TestCase',
