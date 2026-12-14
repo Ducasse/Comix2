@@ -423,6 +423,14 @@ CBComixApplication >> renameAuthors: someAuthors lastName: aLastName firstName: 
 ]
 
 { #category : 'actions' }
+CBComixApplication >> save [
+	"Save the library now in the version of the current session, and tell the user where"
+
+	archive ifNil: [ ^ self inform: 'The library has no folder: choose one in Preferences.' ].
+	self inform: 'Library saved in ' , (archive save: library on: Date today) basename
+]
+
+{ #category : 'actions' }
 CBComixApplication >> saveAlbum: anAlbum from: anEditor [
 
 	library update: anAlbum with: [ :each | anEditor applyTo: each ].

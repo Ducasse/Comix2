@@ -24,7 +24,7 @@ CBLauncherPresenterTest >> testButtonLabels [
 
 	self
 		assert: (launcher buttons collect: [ :each | each label asString ] as: Array)
-		equals: #( 'Albums' 'Series' 'New album' 'Authors' 'Import XML' 'Preferences' )
+		equals: #( 'Albums' 'Series' 'New album' 'Authors' 'Import XML' 'Save' 'Preferences' )
 ]
 
 { #category : 'tests' }
@@ -32,7 +32,7 @@ CBLauncherPresenterTest >> testCommandsOpenTheTools [
 
 	self
 		assert: (launcher class commands collect: [ :each | each second ] as: Array)
-		equals: #( #openLookup #openSeries #openNewAlbumEditor #openAuthors #importLatestXMLFile #openPreferences )
+		equals: #( #openLookup #openSeries #openNewAlbumEditor #openAuthors #importLatestXMLFile #save #openPreferences )
 ]
 
 { #category : 'tests' }

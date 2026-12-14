@@ -125,6 +125,25 @@ CBComixApplicationFolderTest >> testPreferencesFileRemembersTheFolder [
 	self assert: (CBComixApplication libraryFolderIn: preferences) fullName equals: (root / 'B') fullName
 ]
 
+{ #category : 'tests' }
+CBComixApplicationFolderTest >> testSaveWithoutFolderTellsToChooseOne [
+
+	app save.
+	self assertEmpty: root children.
+	self assert: app messages last equals: 'The library has no folder: choose one in Preferences.'
+]
+
+{ #category : 'tests' }
+CBComixApplicationFolderTest >> testSaveWritesTheSessionVersionAndTellsWhere [
+
+	| folderApp |
+	self write: library in: root / 'Comix' as: 'BD.5.xml'.
+	folderApp := CBTestComixApplication onFolder: root / 'Comix'.
+	folderApp save.
+	self assert: (CBLibrary fromXMLFile: root / 'Comix' / 'BD.6.xml') owned size equals: 5.
+	self assert: folderApp messages last equals: 'Library saved in BD.6.xml'
+]
+
 { #category : 'helpers' }
 CBComixApplicationFolderTest >> write: aLibrary in: aFolder as: aBasename [
 
