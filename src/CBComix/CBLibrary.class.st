@@ -18,8 +18,8 @@ CBLibrary exampleSample
 ## Usage
 
 1. `CBLibrary class>>reset` (run by the class initialization) creates the library living in the image, answered by `CBLibrary current`. `CBComixApplication>>initialize` uses it by default.
-2. `CBLibrary class>>fromXMLFile:` creates a library filled by a `CBXMLImporter`; `CBComixApplication>>importXMLFile:` makes it the current one. `CBLibrary class>>fromSTONFile:` reads one saved with `exportSTONTo:`.
-3. The UI changes the library only through `CBComixApplication` (`createAlbumFrom:`, `saveAlbum:from:`, `removeAlbum:`), which then announces `CBLibraryChanged`. Changes sent from a script announce nothing: open windows need a Refresh.
+2. `CBLibrary class>>fromXMLFile:` creates a library filled by a `CBXMLImporter`. `CBLibraryArchive>>loadLatest` uses it to read the latest version of a library folder, and `CBComixApplication>>loadLibrary` and `importXMLFile:` make the library read the current one. `CBLibrary class>>fromSTONFile:` reads one saved with `exportSTONTo:`.
+3. The UI changes the library only through `CBComixApplication` (`createAlbumFrom:`, `saveAlbum:from:`, `removeAlbum:`), which then saves the library in its folder and announces `CBLibraryChanged`. Changes sent from a script are neither saved nor announced.
 
 Instances are mutable and not meant to be shared between processes. Series, authors and publishers are never removed from the registries, even when no album refers to them anymore.
 

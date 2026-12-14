@@ -1,7 +1,7 @@
 "
 I am the Spec application of a comic library. I open its windows and perform every change made through the UI, so that the windows stay in sync.
 
-My windows are the lookup window (`CBLookupPresenter`), the series window (`CBSeriesPresenter`) and the modal album editor (`CBAlbumEditorPresenter`). After each change of my library I announce `CBLibraryChanged`, and the open windows refresh.
+My windows are the lookup window (`CBLookupPresenter`), the series window (`CBSeriesPresenter`), the modal album editor (`CBAlbumEditorPresenter`) and the preferences dialog (`CBPreferencesPresenter`). After each change of my library I save it in my library folder, then announce `CBLibraryChanged` and the open windows refresh.
 
 ## Examples
 
@@ -11,32 +11,28 @@ CBComixApplication exampleLookupAndSeries
 
 ## Design Rationale
 
-- Presenters never change the library themselves: they call `createAlbumFrom:`, `saveAlbum:from:` or `removeAlbum:`. This keeps the change announcement in one place.
+- Presenters never change the library themselves: they call `createAlbumFrom:`, `saveAlbum:from:` or `removeAlbum:`. Saving and the change announcement happen in one place, `announceChange`.
+- My library is kept in a folder of versions (`CBLibraryArchive`): one BD.<number>.xml file per session and day. Opening a folder loads its latest version without writing; the first change writes a new version. When the folder holds no version, I keep my library and save it as the first version, so that the library of the image is not lost.
+- The folder is a preference of the shared application only: `CBComixApplication class>>default` reads it from, and `libraryFolder:` writes it to, the preferences file (`<preferences>/Comix/preferences.ston`). Applications created with `on:` keep no folder and save nothing.
 - Confirmations go through `confirm:` and `inform:` of the application, so that a subclass can answer them without opening a dialog (`CBTestComixApplication`).
-- `importXMLFile:` replaces my library and `CBLibrary current` instead of adding to them, because importing twice would duplicate every album.
 
 ## Usage
 
-1. `CBComixApplication class>>default` is the application shared by the Comix world menu entries (`menuCommandOn:`), so that windows opened from the menu refresh each other. `CBComixApplication new run` opens the lookup window on `CBLibrary current`; `CBComixApplication on: aLibrary` works on another library.
-2. Presenters reach me as their application and subscribe with `whenLibraryChangedDo:for:`; they unsubscribe (`unsubscribe:`) when their window closes.
-3. The Import XML menu entry sends `importLatestXMLFile`: it reads the BD.<number>.xml file of the image directory with the largest number.
+1. `CBComixApplication class>>default` is the application of the Comix world menu entries (`menuCommandOn:`): it works on the remembered folder (by default `~/Documents/Comix`), so its windows refresh each other. `CBComixApplication class>>reset` forgets it, so that the next one reads the preferences again.
+2. `CBComixApplication onFolder: aFolder` works on the library of a folder; `CBComixApplication on: aLibrary` works on a library without saving it. Opening a folder makes its library `CBLibrary current`.
+3. Presenters reach me as their application and subscribe with `whenLibraryChangedDo:for:`; they unsubscribe (`unsubscribe:`) when their window closes.
+4. `libraryFolder:` (the Preferences… menu entry) switches to another folder. `importXMLFile:` (the Import XML… menu entry, on the latest BD.<number>.xml file of the image directory) replaces my library after confirmation and saves it as a new version.
 
-To load a file into the library used by the UI from a playground:
-
-```
-CBLibrary reset.
-(CBXMLImporter on: CBLibrary current) importFile: '/path/to/comix.xml' asFileReference.
-CBComixApplication new run
-```
-
-Without `CBLibrary reset`, the import adds to the current library. Changes made from a script announce nothing: click Refresh in the open windows.
+Changes made to the library from a script are neither saved nor announced: send `announceChange` to save them and refresh the windows.
 "
 Class {
 	#name : 'CBComixApplication',
 	#superclass : 'SpApplication',
 	#instVars : [
 		'library',
-		'announcer'
+		'announcer',
+		'archive',
+		'preferencesFile'
 	],
 	#classInstVars : [
 		'default'
@@ -48,9 +44,26 @@ Class {
 
 { #category : 'accessing' }
 CBComixApplication class >> default [
-	"The application shared by the world menu entries, so that its windows refresh each other."
+	"The application shared by the world menu entries, so that its windows refresh each other.
+	It works on the library folder remembered in the preferences file."
 
-	^ default ifNil: [ default := self new ]
+	^ default ifNil: [
+			  default := (self onFolder: (self libraryFolderIn: self defaultPreferencesFile))
+				             preferencesFile: self defaultPreferencesFile;
+				             yourself ]
+]
+
+{ #category : 'preferences' }
+CBComixApplication class >> defaultLibraryFolder [
+
+	^ (FileLocator documents / 'Comix') asFileReference
+]
+
+{ #category : 'preferences' }
+CBComixApplication class >> defaultPreferencesFile [
+	"Answer the file remembering the library folder, in the Pharo preferences folder"
+
+	^ (FileLocator preferences / 'Comix' / 'preferences.ston') asFileReference
 ]
 
 { #category : 'examples' }
@@ -76,10 +89,20 @@ CBComixApplication class >> instanceSample [
 CBComixApplication class >> latestXMLFileIn: aDirectory [
 	"Answer the file BD.<number>.xml of aDirectory with the largest number."
 
-	| candidates |
-	candidates := (aDirectory filesMatching: 'BD.*.xml') select: [ :each | (self numberOfXMLFile: each) > 0 ].
-	candidates ifEmpty: [ ^ self error: 'No BD.<number>.xml file in ' , aDirectory fullName ].
-	^ candidates detectMax: [ :each | self numberOfXMLFile: each ]
+	^ (CBLibraryArchive on: aDirectory) latestFile ifNil: [ self error: 'No BD.<number>.xml file in ' , aDirectory fullName ]
+]
+
+{ #category : 'preferences' }
+CBComixApplication class >> libraryFolderIn: aPreferencesFile [
+	"Answer the library folder written in aPreferencesFile, the default folder when the file is missing, unreadable or holds no folder"
+
+	| map |
+	aPreferencesFile exists ifFalse: [ ^ self defaultLibraryFolder ].
+	map := [ STON fromString: aPreferencesFile contents ]
+		       on: STONReaderError
+		       do: [ ^ self defaultLibraryFolder ].
+	(map isDictionary and: [ (map at: 'libraryFolder' ifAbsent: [ nil ]) isString ]) ifFalse: [ ^ self defaultLibraryFolder ].
+	^ (map at: 'libraryFolder') asFileReference
 ]
 
 { #category : 'world menu' }
@@ -101,14 +124,18 @@ CBComixApplication class >> menuCommandOn: aBuilder [
 				(aBuilder item: #'Comix import XML')
 					label: 'Import XML…';
 					help: 'Replace the library by the BD.<number>.xml file of the image directory with the largest number';
-					action: [ self default importLatestXMLFile ] ]
+					action: [ self default importLatestXMLFile ].
+				(aBuilder item: #'Comix preferences')
+					label: 'Preferences…';
+					help: 'Choose the folder keeping the versions of the library';
+					action: [ self default openPreferences ] ]
 ]
 
 { #category : 'import' }
 CBComixApplication class >> numberOfXMLFile: aFileReference [
 	"Answer 362 for BD.362.xml, 0 when the name has no number."
 
-	^ CBAlbumEditorPresenter integerFrom: (aFileReference basename copyFrom: 4 to: aFileReference basename size - 4)
+	^ CBLibraryArchive numberOfFile: aFileReference
 ]
 
 { #category : 'instance creation' }
@@ -119,8 +146,33 @@ CBComixApplication class >> on: aLibrary [
 		  yourself
 ]
 
+{ #category : 'instance creation' }
+CBComixApplication class >> onFolder: aFolder [
+	"Answer an application on the latest version of the library kept in aFolder, saving a version after each change"
+
+	^ self new
+		  setFolder: aFolder;
+		  yourself
+]
+
+{ #category : 'scripts' }
+CBComixApplication class >> reset [
+	"Forget the shared application, so that the next one reads the preferences again"
+
+	<script>
+	default := nil
+]
+
 { #category : 'announcements' }
 CBComixApplication >> announceChange [
+	"Save my library after a change, then refresh my windows"
+
+	self saveLibrary.
+	self announceRefresh
+]
+
+{ #category : 'announcements' }
+CBComixApplication >> announceRefresh [
 
 	announcer announce: CBLibraryChanged new
 ]
@@ -187,6 +239,33 @@ CBComixApplication >> library [
 	^ library
 ]
 
+{ #category : 'library folder' }
+CBComixApplication >> libraryFolder [
+	"Answer the folder keeping the versions of my library, nil when I keep none"
+
+	^ archive ifNotNil: [ archive folder ]
+]
+
+{ #category : 'library folder' }
+CBComixApplication >> libraryFolder: aFolder [
+	"Work on the library kept in aFolder, remember it in my preferences file and refresh my windows"
+
+	self setFolder: aFolder.
+	self savePreferences.
+	self announceRefresh
+]
+
+{ #category : 'library folder' }
+CBComixApplication >> loadLibrary [
+	"Load the latest version of my folder; when there is none, keep my library and save it as the first version"
+
+	| loaded |
+	loaded := archive loadLatest.
+	loaded ifNil: [ ^ self saveLibrary ].
+	library := loaded.
+	CBLibrary current: loaded
+]
+
 { #category : 'opening' }
 CBComixApplication >> newAlbumEditor [
 
@@ -220,6 +299,14 @@ CBComixApplication >> openNewAlbumEditor [
 ]
 
 { #category : 'opening' }
+CBComixApplication >> openPreferences [
+
+	^ (CBPreferencesPresenter newApplication: self)
+		  openModal;
+		  yourself
+]
+
+{ #category : 'opening' }
 CBComixApplication >> openSeries [
 
 	^ (CBSeriesPresenter newApplication: self)
@@ -233,6 +320,12 @@ CBComixApplication >> openSeriesOn: aSeries [
 	^ self openSeries
 		  selectSeries: aSeries;
 		  yourself
+]
+
+{ #category : 'preferences' }
+CBComixApplication >> preferencesFile: aFile [
+
+	preferencesFile := aFile
 ]
 
 { #category : 'actions' }
@@ -251,6 +344,35 @@ CBComixApplication >> saveAlbum: anAlbum from: anEditor [
 	library update: anAlbum with: [ :each | anEditor applyTo: each ].
 	self announceChange.
 	^ anAlbum
+]
+
+{ #category : 'library folder' }
+CBComixApplication >> saveLibrary [
+	"Write my library in the version of the current session, when I have a folder"
+
+	archive ifNotNil: [ archive save: library on: Date today ]
+]
+
+{ #category : 'preferences' }
+CBComixApplication >> savePreferences [
+	"Write my library folder in my preferences file, when I have one"
+
+	preferencesFile ifNil: [ ^ self ].
+	preferencesFile parent ensureCreateDirectory.
+	preferencesFile ensureDelete.
+	preferencesFile writeStreamDo: [ :stream |
+			STON
+				put: (Dictionary new
+						 at: 'libraryFolder' put: self libraryFolder fullName;
+						 yourself)
+				onStreamPretty: stream ]
+]
+
+{ #category : 'initialization' }
+CBComixApplication >> setFolder: aFolder [
+
+	archive := CBLibraryArchive on: aFolder.
+	self loadLibrary
 ]
 
 { #category : 'initialization' }
