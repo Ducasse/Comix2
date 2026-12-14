@@ -1,7 +1,7 @@
 "
 I am the Spec application of a comic library. I open its windows and perform every change made through the UI, so that the windows stay in sync.
 
-My windows are the lookup window (`CBLookupPresenter`), the series window (`CBSeriesPresenter`), the modal album editor (`CBAlbumEditorPresenter`) and the preferences dialog (`CBPreferencesPresenter`). After each change of my library I save it in my library folder, then announce `CBLibraryChanged` and the open windows refresh.
+My windows are the launcher (`CBLauncherPresenter`, opened by `start`), the lookup window (`CBLookupPresenter`), the series window (`CBSeriesPresenter`), the modal album editor (`CBAlbumEditorPresenter`) and the preferences dialog (`CBPreferencesPresenter`). After each change of my library I save it in my library folder, then announce `CBLibraryChanged` and the open windows refresh.
 
 ## Examples
 
@@ -18,7 +18,7 @@ CBComixApplication exampleLookupAndSeries
 
 ## Usage
 
-1. `CBComixApplication class>>default` is the application of the Comix world menu entries (`menuCommandOn:`): it works on the remembered folder (by default `~/Documents/Comix`), so its windows refresh each other. `CBComixApplication class>>reset` forgets it, so that the next one reads the preferences again.
+1. `CBComixApplication class>>default` is the application of the Comix world menu entries (`menuCommandOn:`): it works on the remembered folder (by default `~/Documents/Comix`), so its windows refresh each other. `CBComixApplication default run` opens its launcher. `CBComixApplication class>>reset` forgets it, so that the next one reads the preferences again.
 2. `CBComixApplication onFolder: aFolder` works on the library of a folder; `CBComixApplication on: aLibrary` works on a library without saving it. Opening a folder makes its library `CBLibrary current`.
 3. Presenters reach me as their application and subscribe with `whenLibraryChangedDo:for:`; they unsubscribe (`unsubscribe:`) when their window closes.
 4. `libraryFolder:` (the Preferences… menu entry) switches to another folder. `importXMLFile:` (the Import XML… menu entry, on the latest BD.<number>.xml file of the image directory) replaces my library after confirmation and saves it as a new version.
@@ -46,12 +46,18 @@ Class {
 CBComixApplication class >> count: anInteger of: aNoun [
 	"Answer '1 author' or '3 authors'"
 
-	^ anInteger = 1
-		  ifTrue: [ '1 {1}' format: { aNoun } ]
-		  ifFalse: [
-				  '{1} {2}s' format: {
-						  anInteger.
-						  aNoun } ]
+	^ self count: anInteger of: aNoun plural: aNoun , 's'
+]
+
+{ #category : 'printing' }
+CBComixApplication class >> count: anInteger of: aNoun plural: aPluralNoun [
+	"Answer '1 series' or '3 series'"
+
+	^ '{1} {2}' format: {
+			  anInteger.
+			  (anInteger = 1
+				   ifTrue: [ aNoun ]
+				   ifFalse: [ aPluralNoun ]) }
 ]
 
 { #category : 'accessing' }
@@ -124,6 +130,10 @@ CBComixApplication class >> menuCommandOn: aBuilder [
 	(aBuilder item: #Comix)
 		order: 900;
 		with: [
+				(aBuilder item: #'Comix launcher')
+					label: 'Launcher';
+					help: 'Open the Comix toolbar: albums, series and tools';
+					action: [ self default openLauncher ].
 				(aBuilder item: #'Comix lookup')
 					label: 'Lookup';
 					action: [ self default openLookup ].
@@ -315,6 +325,14 @@ CBComixApplication >> openEditorOn: anAlbum [
 ]
 
 { #category : 'opening' }
+CBComixApplication >> openLauncher [
+
+	^ (CBLauncherPresenter newApplication: self)
+		  open;
+		  yourself
+]
+
+{ #category : 'opening' }
 CBComixApplication >> openLookup [
 
 	^ (CBLookupPresenter newApplication: self)
@@ -449,8 +467,9 @@ CBComixApplication >> setLibrary: aLibrary [
 
 { #category : 'running' }
 CBComixApplication >> start [
+	"Open the launcher, from which the user reaches the albums, the series and the tools"
 
-	self openLookup
+	self openLauncher
 ]
 
 { #category : 'announcements' }

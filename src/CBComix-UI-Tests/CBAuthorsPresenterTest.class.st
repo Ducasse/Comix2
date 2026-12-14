@@ -41,6 +41,24 @@ CBAuthorsPresenterTest >> testAlbumCounts [
 ]
 
 { #category : 'tests' }
+CBAuthorsPresenterTest >> testFieldsShowTheMostUsedSelectedAuthor [
+
+	| franquin |
+	franquin := library authorNamed: 'Franquin'.
+	library renameAuthor: franquin lastName: 'Franquin' firstName: 'André'.
+	authors refresh.
+	authors table selectItems: {
+			franquin.
+			(library authorNamed: 'Goscinny') }.
+	self assert: authors lastNameField text equals: 'Goscinny'.
+	self assertEmpty: authors firstNameField text.
+	authors table selectItems: {
+			(library authorNamed: 'Goscinny').
+			franquin }.
+	self assert: authors lastNameField text equals: 'Goscinny'
+]
+
+{ #category : 'tests' }
 CBAuthorsPresenterTest >> testFilterIgnoresCaseAndAccents [
 
 	authors filterField text: 'FRANQU'.
@@ -122,6 +140,17 @@ CBAuthorsPresenterTest >> testSelectingAnAuthorFillsTheFieldsAndAlbums [
 	self assert: authors lastNameField text equals: 'Franquyn'.
 	self assert: authors firstNameField text equals: ''.
 	self assert: authors displayedAlbums asArray equals: (library albumsOfAuthor: typo) asArray
+]
+
+{ #category : 'tests' }
+CBAuthorsPresenterTest >> testSelectingSeveralAuthorsShowsThemAll [
+
+	authors table selectItems: {
+			(library authorNamed: 'Franquin').
+			typo }.
+	self
+		assert: (authors selectedAuthorsList items collect: [ :each | authors labelOfSelectedAuthor: each ] as: Array)
+		equals: #( 'Franquin (1 album)' 'Franquyn (1 album)' )
 ]
 
 { #category : 'tests' }

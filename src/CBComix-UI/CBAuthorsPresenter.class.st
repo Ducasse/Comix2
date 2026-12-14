@@ -1,7 +1,7 @@
 "
 I am the tool to clean up and unify the authors of the library: a table of the authors (last name, first name, number of albums), filtered while typing, with the albums of the selected authors.
 
-""Suspected duplicates only"" shows the groups of authors that are probably the same person (`CBLibrary>>suspectedDuplicateAuthors`). Rename gives the names of the fields to the selected authors: with one author it fixes a typo in all its albums, with several it merges them into one. ""Remove unused"" forgets the authors of no album.
+""Suspected duplicates only"" shows the groups of authors that are probably the same person (`CBLibrary>>suspectedDuplicateAuthors`). I list all the selected authors with their album counts; the fields start with the names of the one of most albums. Rename gives the names of the fields to all the selected authors: with one author it fixes a typo in all its albums, with several it merges them into one. ""Remove unused"" forgets the authors of no album.
 
 ## Examples
 
@@ -31,7 +31,9 @@ Class {
 		'renameButton',
 		'removeUnusedButton',
 		'albumList',
-		'albumCounts'
+		'albumCounts',
+		'duplicateGroups',
+		'selectedAuthorsList'
 	],
 	#category : 'CBComix-UI-Presenters',
 	#package : 'CBComix-UI',
@@ -76,7 +78,7 @@ CBAuthorsPresenter >> authorsToShow [
 	| query candidates |
 	query := CBLibrary searchNormalize: filterField text asString.
 	candidates := duplicatesCheckBox state
-		              ifTrue: [ self library suspectedDuplicateAuthors flatCollect: [ :each | each ] ]
+		              ifTrue: [ self suspectedDuplicates ]
 		              ifFalse: [ self library allAuthors asArray sorted: [ :each | CBLibrary searchNormalize: each name ] ascending ].
 	^ (candidates select: [ :each | (CBLibrary searchNormalize: each name) includesSubstring: query ]) asArray
 ]
@@ -109,10 +111,13 @@ CBAuthorsPresenter >> defaultLayout [
 				   add: table;
 				   add: (SpBoxLayout newTopToBottom
 						    spacing: 4;
+						    add: 'Selected authors' expand: false;
+						    add: selectedAuthorsList height: 90;
+						    add: 'Rename them as' expand: false;
 						    add: lastNameField expand: false;
 						    add: firstNameField expand: false;
 						    add: renameButton expand: false;
-						    add: 'Albums of the selected authors' expand: false;
+						    add: 'Their albums' expand: false;
 						    add: albumList;
 						    yourself);
 				   yourself);
@@ -171,6 +176,20 @@ CBAuthorsPresenter >> initializePresenters [
 		                      help: 'Show only the authors whose names are probably the same person';
 		                      yourself.
 	self initializeTable.
+	self initializeSelectionPresenters.
+	removeUnusedButton := self newButton
+		                      label: 'Remove unused';
+		                      help: 'Forget the authors of no album';
+		                      yourself.
+	self refresh
+]
+
+{ #category : 'initialization' }
+CBAuthorsPresenter >> initializeSelectionPresenters [
+
+	selectedAuthorsList := self newList
+		                       display: [ :author | self labelOfSelectedAuthor: author ];
+		                       yourself.
 	lastNameField := self newTextInput
 		                 placeholder: 'Last name';
 		                 yourself.
@@ -181,14 +200,9 @@ CBAuthorsPresenter >> initializePresenters [
 		                label: 'Rename';
 		                help: 'Give the selected authors these names: several authors are merged into one';
 		                yourself.
-	removeUnusedButton := self newButton
-		                      label: 'Remove unused';
-		                      help: 'Forget the authors of no album';
-		                      yourself.
 	albumList := self newList
 		             display: [ :album | album displayString ];
-		             yourself.
-	self refresh
+		             yourself
 ]
 
 { #category : 'initialization' }
@@ -215,6 +229,14 @@ CBAuthorsPresenter >> initializeWindow: aWindowPresenter [
 ]
 
 { #category : 'accessing' }
+CBAuthorsPresenter >> labelOfSelectedAuthor: anAuthor [
+
+	^ '{1} ({2})' format: {
+			  anAuthor name.
+			  (CBComixApplication count: (self albumCountOf: anAuthor) of: 'album') }
+]
+
+{ #category : 'accessing' }
 CBAuthorsPresenter >> lastNameField [
 
 	^ lastNameField
@@ -228,8 +250,10 @@ CBAuthorsPresenter >> library [
 
 { #category : 'updating' }
 CBAuthorsPresenter >> refresh [
+	"Recount the albums and forget the duplicates found before the library changed"
 
 	albumCounts := self library authorAlbumCounts.
+	duplicateGroups := nil.
 	self refreshAuthors
 ]
 
@@ -271,23 +295,39 @@ CBAuthorsPresenter >> selectAuthor: anAuthor [
 	self showSelection
 ]
 
+{ #category : 'accessing' }
+CBAuthorsPresenter >> selectedAuthorsList [
+
+	^ selectedAuthorsList
+]
+
 { #category : 'updating' }
 CBAuthorsPresenter >> showSelection [
-	"Show the names of the first selected author and the albums of all the selected ones"
+	"Show all the selected authors and their albums; the fields start with the names of the selected author of most albums"
 
 	| selected |
 	selected := table selectedItems.
+	selectedAuthorsList items: selected asArray.
 	selected
 		ifEmpty: [
 				lastNameField text: ''.
 				firstNameField text: ''.
 				albumList items: #(  ) ]
 		ifNotEmpty: [
-				lastNameField text: selected first lastName.
-				firstNameField text: selected first firstName.
+				| model |
+				model := selected detectMax: [ :each | self albumCountOf: each ].
+				lastNameField text: model lastName.
+				firstNameField text: model firstName.
 				albumList items:
 					(CBLookupPresenter sortedBySeriesAndNumber:
 						 (selected flatCollect: [ :each | self library albumsOfAuthor: each ]) asIdentitySet) ]
+]
+
+{ #category : 'updating' }
+CBAuthorsPresenter >> suspectedDuplicates [
+	"Answer the authors of the suspected duplicate groups, group by group. They are searched once per change of the library, not at each keystroke in the filter"
+
+	^ duplicateGroups ifNil: [ duplicateGroups := self library suspectedDuplicateAuthors flatCollect: [ :each | each ] ]
 ]
 
 { #category : 'accessing' }

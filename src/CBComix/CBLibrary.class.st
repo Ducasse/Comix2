@@ -40,6 +40,9 @@ Class {
 		'wanted',
 		'projections'
 	],
+	#classVars : [
+		'AccentFoldings'
+	],
 	#classInstVars : [
 		'current'
 	],
@@ -50,38 +53,9 @@ Class {
 
 { #category : 'normalization' }
 CBLibrary class >> accentFoldings [
+	"Answer the letters folded when searching, built once"
 
-	^ Dictionary new
-		  at: $à put: 'a';
-		  at: $â put: 'a';
-		  at: $ä put: 'a';
-		  at: $á put: 'a';
-		  at: $ã put: 'a';
-		  at: $å put: 'a';
-		  at: $ç put: 'c';
-		  at: $é put: 'e';
-		  at: $è put: 'e';
-		  at: $ê put: 'e';
-		  at: $ë put: 'e';
-		  at: $í put: 'i';
-		  at: $ì put: 'i';
-		  at: $î put: 'i';
-		  at: $ï put: 'i';
-		  at: $ñ put: 'n';
-		  at: $ó put: 'o';
-		  at: $ò put: 'o';
-		  at: $ô put: 'o';
-		  at: $ö put: 'o';
-		  at: $õ put: 'o';
-		  at: $ú put: 'u';
-		  at: $ù put: 'u';
-		  at: $û put: 'u';
-		  at: $ü put: 'u';
-		  at: $ý put: 'y';
-		  at: $ÿ put: 'y';
-		  at: $œ put: 'oe';
-		  at: $æ put: 'ae';
-		  yourself
+	^ AccentFoldings ifNil: [ AccentFoldings := self newAccentFoldings ]
 ]
 
 { #category : 'normalizing' }
@@ -196,6 +170,42 @@ CBLibrary class >> is: aString oneEditFrom: otherString [
 		  ifFalse: [ (short allButFirst: prefix) = (long allButFirst: prefix + 1) ]
 ]
 
+{ #category : 'normalization' }
+CBLibrary class >> newAccentFoldings [
+
+	^ Dictionary new
+		  at: $à put: 'a';
+		  at: $â put: 'a';
+		  at: $ä put: 'a';
+		  at: $á put: 'a';
+		  at: $ã put: 'a';
+		  at: $å put: 'a';
+		  at: $ç put: 'c';
+		  at: $é put: 'e';
+		  at: $è put: 'e';
+		  at: $ê put: 'e';
+		  at: $ë put: 'e';
+		  at: $í put: 'i';
+		  at: $ì put: 'i';
+		  at: $î put: 'i';
+		  at: $ï put: 'i';
+		  at: $ñ put: 'n';
+		  at: $ó put: 'o';
+		  at: $ò put: 'o';
+		  at: $ô put: 'o';
+		  at: $ö put: 'o';
+		  at: $õ put: 'o';
+		  at: $ú put: 'u';
+		  at: $ù put: 'u';
+		  at: $û put: 'u';
+		  at: $ü put: 'u';
+		  at: $ý put: 'y';
+		  at: $ÿ put: 'y';
+		  at: $œ put: 'oe';
+		  at: $æ put: 'ae';
+		  yourself
+]
+
 { #category : 'normalizing' }
 CBLibrary class >> normalize: aString [
 
@@ -295,6 +305,22 @@ CBLibrary >> allTags [
 			  result ]
 ]
 
+{ #category : 'private' }
+CBLibrary >> areKeys: someKeys similarTo: otherKeys [
+	"Answer whether two authors are probably the same person: same name but for case and accents; compatible first names (equal or one missing) and last names equal or one letter apart; or the same last name and first names one letter apart.
+	The keys are answered by `searchKeysOf:`"
+
+	| last otherLast first otherFirst |
+	(someKeys at: 1) = (otherKeys at: 1) ifTrue: [ ^ true ].
+	last := someKeys at: 2.
+	otherLast := otherKeys at: 2.
+	first := someKeys at: 3.
+	otherFirst := otherKeys at: 3.
+	((first = otherFirst or: [ first isEmpty or: [ otherFirst isEmpty ] ]) and: [
+		 last = otherLast or: [ self isName: last oneLetterFrom: otherLast ] ]) ifTrue: [ ^ true ].
+	^ last = otherLast and: [ self isName: first oneLetterFrom: otherFirst ]
+]
+
 { #category : 'authors' }
 CBLibrary >> authorAlbumCounts [
 	"Answer, for each author of an album, how many albums it has, in one pass over the albums"
@@ -333,15 +359,17 @@ CBLibrary >> exportXMLTo: aFileReference [
 
 { #category : 'private' }
 CBLibrary >> groupsOfSimilarAuthors [
-	"Answer the authors grouped by similarity: two similar authors are in the same group, also through other authors"
+	"Answer the authors grouped by similarity: two similar authors are in the same group, also through other authors.
+	The names are normalized once per author, not once per pair: there are about n²/2 pairs"
 
-	| all groupOf |
+	| all keys groupOf |
 	all := self allAuthors asArray.
+	keys := all collect: [ :each | self searchKeysOf: each ].
 	groupOf := IdentityDictionary new.
 	all do: [ :each | groupOf at: each put: (OrderedCollection with: each) ].
 	1 to: all size do: [ :i |
 			i + 1 to: all size do: [ :j |
-					((groupOf at: (all at: i)) ~~ (groupOf at: (all at: j)) and: [ self isAuthor: (all at: i) similarTo: (all at: j) ]) ifTrue: [
+					((groupOf at: (all at: i)) ~~ (groupOf at: (all at: j)) and: [ self areKeys: (keys at: i) similarTo: (keys at: j) ]) ifTrue: [
 						self join: (groupOf at: (all at: j)) into: (groupOf at: (all at: i)) in: groupOf ] ] ].
 	^ groupOf values asIdentitySet asArray
 ]
@@ -377,25 +405,11 @@ CBLibrary >> initialize [
 ]
 
 { #category : 'private' }
-CBLibrary >> isAuthor: anAuthor similarTo: otherAuthor [
-	"Answer whether two authors are probably the same person: same name but for case and accents; compatible first names (equal or one missing) and last names equal or one letter apart; or the same last name and first names one letter apart"
-
-	| last otherLast first otherFirst |
-	(self class searchNormalize: anAuthor name) = (self class searchNormalize: otherAuthor name) ifTrue: [ ^ true ].
-	last := self class searchNormalize: anAuthor lastName.
-	otherLast := self class searchNormalize: otherAuthor lastName.
-	first := self class searchNormalize: anAuthor firstName.
-	otherFirst := self class searchNormalize: otherAuthor firstName.
-	((first = otherFirst or: [ first isEmpty or: [ otherFirst isEmpty ] ]) and: [
-		 last = otherLast or: [ self isName: last oneLetterFrom: otherLast ] ]) ifTrue: [ ^ true ].
-	^ last = otherLast and: [ self isName: first oneLetterFrom: otherFirst ]
-]
-
-{ #category : 'private' }
 CBLibrary >> isName: aString oneLetterFrom: otherString [
 	"Answer whether aString and otherString, of at least 5 letters, are one letter apart"
 
-	^ (aString size min: otherString size) >= 5 and: [ self class is: aString oneEditFrom: otherString ]
+	((aString size - otherString size) abs > 1 or: [ (aString size min: otherString size) < 5 ]) ifTrue: [ ^ false ].
+	^ self class is: aString oneEditFrom: otherString
 ]
 
 { #category : 'private' }
@@ -488,6 +502,16 @@ CBLibrary >> renameAuthor: anAuthor lastName: aLastName firstName: aFirstName [
 	anAuthor setLastName: aLastName firstName: aFirstName.
 	authors at: key put: anAuthor.
 	^ anAuthor
+]
+
+{ #category : 'private' }
+CBLibrary >> searchKeysOf: anAuthor [
+	"Answer the names of anAuthor as they are compared: full name, last name and first name, without case nor accents"
+
+	^ {
+		  (self class searchNormalize: anAuthor name).
+		  (self class searchNormalize: anAuthor lastName).
+		  (self class searchNormalize: anAuthor firstName) }
 ]
 
 { #category : 'registries' }
