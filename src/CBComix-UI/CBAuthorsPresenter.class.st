@@ -1,7 +1,7 @@
 "
 I am the tool to clean up and unify the authors of the library: a table of the authors (last name, first name, number of albums), filtered while typing, with the albums of the selected authors.
 
-""Suspected duplicates only"" shows the groups of authors that are probably the same person (`CBLibrary>>suspectedDuplicateAuthors`). I list all the selected authors with their album counts; the fields start with the names of the one of most albums. Rename gives the names of the fields to all the selected authors: with one author it fixes a typo in all its albums, with several it merges them into one. ""Remove unused"" forgets the authors of no album.
+""Suspected duplicates only"" shows the groups of authors that are probably the same person (`CBLibrary>>suspectedDuplicateAuthors`). I list all the selected authors with their album counts; the fields start with the most complete names: the last name of the one of most albums, and the first name of the one of most albums having one. Rename gives the names of the fields to all the selected authors: with one author it fixes a typo in all its albums, with several it merges them into one. ""Remove unused"" forgets the authors of no album.
 
 ## Examples
 
@@ -154,6 +154,16 @@ CBAuthorsPresenter >> firstNameField [
 	^ firstNameField
 ]
 
+{ #category : 'private' }
+CBAuthorsPresenter >> firstNameOf: someAuthors [
+	"Answer the first name of the author of most albums having one, empty when none has one"
+
+	| named |
+	named := someAuthors reject: [ :each | each firstName isEmpty ].
+	named ifEmpty: [ ^ '' ].
+	^ (self mostUsedOf: named) firstName
+]
+
 { #category : 'initialization' }
 CBAuthorsPresenter >> initializeDialogWindow: aDialogWindowPresenter [
 
@@ -248,6 +258,12 @@ CBAuthorsPresenter >> library [
 	^ self application library
 ]
 
+{ #category : 'private' }
+CBAuthorsPresenter >> mostUsedOf: someAuthors [
+
+	^ someAuthors detectMax: [ :each | self albumCountOf: each ]
+]
+
 { #category : 'updating' }
 CBAuthorsPresenter >> refresh [
 	"Recount the albums and forget the duplicates found before the library changed"
@@ -303,7 +319,7 @@ CBAuthorsPresenter >> selectedAuthorsList [
 
 { #category : 'updating' }
 CBAuthorsPresenter >> showSelection [
-	"Show all the selected authors and their albums; the fields start with the names of the selected author of most albums"
+	"Show all the selected authors and their albums; the fields start with the most complete names: the last name of the author of most albums, and the first name of the author of most albums having one"
 
 	| selected |
 	selected := table selectedItems.
@@ -314,10 +330,8 @@ CBAuthorsPresenter >> showSelection [
 				firstNameField text: ''.
 				albumList items: #(  ) ]
 		ifNotEmpty: [
-				| model |
-				model := selected detectMax: [ :each | self albumCountOf: each ].
-				lastNameField text: model lastName.
-				firstNameField text: model firstName.
+				lastNameField text: (self mostUsedOf: selected) lastName.
+				firstNameField text: (self firstNameOf: selected).
 				albumList items:
 					(CBLookupPresenter sortedBySeriesAndNumber:
 						 (selected flatCollect: [ :each | self library albumsOfAuthor: each ]) asIdentitySet) ]

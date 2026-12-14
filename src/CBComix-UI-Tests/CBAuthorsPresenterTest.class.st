@@ -51,7 +51,7 @@ CBAuthorsPresenterTest >> testFieldsShowTheMostUsedSelectedAuthor [
 			franquin.
 			(library authorNamed: 'Goscinny') }.
 	self assert: authors lastNameField text equals: 'Goscinny'.
-	self assertEmpty: authors firstNameField text.
+	self assert: authors firstNameField text equals: 'André'.
 	authors table selectItems: {
 			(library authorNamed: 'Goscinny').
 			franquin }.
