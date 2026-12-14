@@ -54,6 +54,14 @@ CBBookCollectionTest >> testAlbumsIsACopy [
 ]
 
 { #category : 'tests' }
+CBBookCollectionTest >> testAlbumsMatching [
+
+	self assert: (collection albumsMatching: 'gaston') size equals: 2.
+	self assert: (collection albumsMatching: 'mortimer') size equals: 1.
+	self assert: (collection albumsMatching: 'tintin') isEmpty
+]
+
+{ #category : 'tests' }
 CBBookCollectionTest >> testAlbumsOfSeries [
 
 	self assert: (collection albumsOfSeries: gaston) asArray equals: {

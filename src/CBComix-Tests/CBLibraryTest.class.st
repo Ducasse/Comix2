@@ -79,6 +79,17 @@ CBLibraryTest >> testCurrent [
 ]
 
 { #category : 'tests' }
+CBLibraryTest >> testHasAuthorAndPublisherNamed [
+
+	self deny: (library hasAuthorNamed: 'Franquin').
+	self deny: (library hasPublisherNamed: 'Dupuis').
+	library authorNamed: 'Franquin'.
+	library publisherNamed: 'Dupuis'.
+	self assert: (library hasAuthorNamed: ' franquin').
+	self assert: (library hasPublisherNamed: 'DUPUIS')
+]
+
+{ #category : 'tests' }
 CBLibraryTest >> testHasSeriesNamed [
 
 	self deny: (library hasSeriesNamed: 'Gaston').
@@ -190,10 +201,55 @@ CBLibraryTest >> testSTONRoundTrip [
 ]
 
 { #category : 'tests' }
+CBLibraryTest >> testSearchNormalize [
+
+	self assert: (CBLibrary searchNormalize: '  Astérix ') equals: 'asterix'.
+	self assert: (CBLibrary searchNormalize: 'Héroïne Œuvre Ça') equals: 'heroine oeuvre ca'
+]
+
+{ #category : 'tests' }
+CBLibraryTest >> testSearchNormalizeDoesNotChangeRegistryIdentity [
+
+	library authorNamed: 'Hergé'.
+	self deny: (library hasAuthorNamed: 'Herge')
+]
+
+{ #category : 'tests' }
 CBLibraryTest >> testUnknownPublisher [
 
 	self assert: library unknownPublisher isUnknown.
 	self assert: library unknownPublisher identicalTo: library unknownPublisher
+]
+
+{ #category : 'tests' }
+CBLibraryTest >> testUpdateWithMovesAlbumToNewSeries [
+
+	| gaston spirou album |
+	gaston := library seriesNamed: 'Gaston'.
+	spirou := library seriesNamed: 'Spirou'.
+	album := library addAlbum: (CBAlbum new
+			          series: gaston;
+			          yourself).
+	library update: album with: [ :each |
+			each
+				title: 'Z comme Zorglub';
+				series: spirou ].
+	self assert: album title equals: 'Z comme Zorglub'.
+	self assert: gaston albums isEmpty.
+	self assert: (spirou albums includes: album).
+	self assert: (library owns: album)
+]
+
+{ #category : 'tests' }
+CBLibraryTest >> testUpdateWithSameSeriesKeepsAlbumOnce [
+
+	| gaston album |
+	gaston := library seriesNamed: 'Gaston'.
+	album := library addAlbum: (CBAlbum new
+			          series: gaston;
+			          yourself).
+	library update: album with: [ :each | each number: 3 ].
+	self assert: gaston albums size equals: 1
 ]
 
 { #category : 'tests' }

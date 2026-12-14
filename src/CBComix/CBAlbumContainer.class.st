@@ -26,6 +26,12 @@ CBAlbumContainer >> albums [
 ]
 
 { #category : 'querying' }
+CBAlbumContainer >> albumsMatching: aString [
+
+	^ self select: [ :each | each matchesQuery: aString ]
+]
+
+{ #category : 'querying' }
 CBAlbumContainer >> albumsOfSeries: aSeries [
 
 	^ self select: [ :each | each series == aSeries ]

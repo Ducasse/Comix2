@@ -36,6 +36,15 @@ CBAlbumTest >> testAuthors [
 ]
 
 { #category : 'tests' }
+CBAlbumTest >> testAuthorsSetter [
+
+	| franquin |
+	franquin := CBAuthor named: 'Franquin'.
+	album authors: { franquin }.
+	self assert: album authors asArray equals: { franquin }
+]
+
+{ #category : 'tests' }
 CBAlbumTest >> testDefaults [
 
 	| fresh |
@@ -63,6 +72,17 @@ CBAlbumTest >> testHasNumberAndYear [
 	album year: 1979.
 	self assert: album hasNumber.
 	self assert: album hasYear
+]
+
+{ #category : 'tests' }
+CBAlbumTest >> testMatchesQuery [
+
+	album addAuthor: (CBAuthor named: 'Franquin').
+	self assert: (album matchesQuery: 'gaston').
+	self assert: (album matchesQuery: 'merite FRANQUIN').
+	self assert: (album matchesQuery: 'baffes gast').
+	self assert: (album matchesQuery: '').
+	self deny: (album matchesQuery: 'gaston spirou')
 ]
 
 { #category : 'tests' }

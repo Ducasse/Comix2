@@ -60,6 +60,36 @@ CBSeriesTest >> testIsOneShot [
 ]
 
 { #category : 'tests' }
+CBSeriesTest >> testMissingNumbers [
+
+	#( 1 4 9 10 0 ) do: [ :each |
+			series addAlbum: (CBAlbum new
+					 number: each;
+					 yourself) ].
+	self assert: series missingNumbers asArray equals: #( 2 3 5 6 7 8 )
+]
+
+{ #category : 'tests' }
+CBSeriesTest >> testMissingNumbersWithoutNumberedAlbums [
+
+	series addAlbum: CBAlbum new.
+	self assert: series missingNumbers isEmpty.
+	self assert: series missingRanges isEmpty
+]
+
+{ #category : 'tests' }
+CBSeriesTest >> testMissingRanges [
+
+	#( 1 4 9 ) do: [ :each |
+			series addAlbum: (CBAlbum new
+					 number: each;
+					 yourself) ].
+	self assert: series missingRanges equals: {
+			(2 to: 3).
+			(5 to: 8) }
+]
+
+{ #category : 'tests' }
 CBSeriesTest >> testRemoveAlbum [
 
 	| album |

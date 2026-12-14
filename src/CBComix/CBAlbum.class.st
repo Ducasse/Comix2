@@ -35,6 +35,12 @@ CBAlbum >> authors [
 	^ authors copy
 ]
 
+{ #category : 'accessing' }
+CBAlbum >> authors: aCollection [
+
+	authors := aCollection asOrderedCollection
+]
+
 { #category : 'printing' }
 CBAlbum >> displayStringOn: aStream [
 
@@ -115,6 +121,15 @@ CBAlbum >> isOriginal: aBoolean [
 	isOriginal := aBoolean
 ]
 
+{ #category : 'searching' }
+CBAlbum >> matchesQuery: aString [
+	"Every word of aString must appear in my search text, ignoring case and accents."
+
+	| text |
+	text := CBLibrary searchNormalize: self searchText.
+	^ (CBLibrary searchNormalize: aString) substrings allSatisfy: [ :each | text includesSubstring: each ]
+]
+
 { #category : 'accessing' }
 CBAlbum >> notes [
 
@@ -169,6 +184,21 @@ CBAlbum >> publisher: aPublisher [
 CBAlbum >> removeAuthor: anAuthor [
 
 	authors remove: anAuthor ifAbsent: [ ]
+]
+
+{ #category : 'searching' }
+CBAlbum >> searchText [
+	"Answer the text a query is matched against: title, series name and author names."
+
+	^ String streamContents: [ :stream |
+			  stream
+				  nextPutAll: title;
+				  space;
+				  nextPutAll: series name.
+			  authors do: [ :each |
+					  stream
+						  space;
+						  nextPutAll: each name ] ]
 ]
 
 { #category : 'accessing' }

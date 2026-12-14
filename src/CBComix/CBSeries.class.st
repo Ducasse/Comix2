@@ -83,6 +83,29 @@ CBSeries >> isOneShot [
 	^ albums size = 1
 ]
 
+{ #category : 'querying' }
+CBSeries >> missingNumbers [
+	"Answer the numbers from 1 to my highest owned number that I do not own. Unnumbered albums are ignored."
+
+	| owned |
+	owned := (albums select: [ :each | each hasNumber ]) collect: [ :each | each number ] as: Set.
+	owned ifEmpty: [ ^ #(  ) ].
+	^ (1 to: owned max) reject: [ :each | owned includes: each ]
+]
+
+{ #category : 'querying' }
+CBSeries >> missingRanges [
+	"Answer my missing numbers grouped as intervals of consecutive numbers, e.g. (3 to: 3) and (9 to: 11)."
+
+	| ranges |
+	ranges := OrderedCollection new.
+	self missingNumbers do: [ :each |
+			(ranges notEmpty and: [ ranges last last + 1 = each ])
+				ifTrue: [ ranges addLast: (ranges removeLast first to: each) ]
+				ifFalse: [ ranges addLast: (each to: each) ] ].
+	^ ranges asArray
+]
+
 { #category : 'accessing' }
 CBSeries >> name [
 

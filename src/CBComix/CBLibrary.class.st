@@ -26,10 +26,52 @@ Class {
 	#tag : 'Core'
 }
 
+{ #category : 'normalization' }
+CBLibrary class >> accentFoldings [
+
+	^ Dictionary new
+		  at: $à put: 'a';
+		  at: $â put: 'a';
+		  at: $ä put: 'a';
+		  at: $á put: 'a';
+		  at: $ã put: 'a';
+		  at: $å put: 'a';
+		  at: $ç put: 'c';
+		  at: $é put: 'e';
+		  at: $è put: 'e';
+		  at: $ê put: 'e';
+		  at: $ë put: 'e';
+		  at: $í put: 'i';
+		  at: $ì put: 'i';
+		  at: $î put: 'i';
+		  at: $ï put: 'i';
+		  at: $ñ put: 'n';
+		  at: $ó put: 'o';
+		  at: $ò put: 'o';
+		  at: $ô put: 'o';
+		  at: $ö put: 'o';
+		  at: $õ put: 'o';
+		  at: $ú put: 'u';
+		  at: $ù put: 'u';
+		  at: $û put: 'u';
+		  at: $ü put: 'u';
+		  at: $ý put: 'y';
+		  at: $ÿ put: 'y';
+		  at: $œ put: 'oe';
+		  at: $æ put: 'ae';
+		  yourself
+]
+
 { #category : 'accessing' }
 CBLibrary class >> current [
 
 	^ current
+]
+
+{ #category : 'accessing' }
+CBLibrary class >> current: aLibrary [
+
+	current := aLibrary
 ]
 
 { #category : 'persistence' }
@@ -65,6 +107,16 @@ CBLibrary class >> normalize: aString [
 CBLibrary class >> reset [
 
 	current := self new
+]
+
+{ #category : 'normalization' }
+CBLibrary class >> searchNormalize: aString [
+	"Like normalize: but also folds accents, so that 'asterix' matches 'Astérix'. Used for searching only, never for registry identity."
+
+	| foldings |
+	foldings := self accentFoldings.
+	^ String streamContents: [ :stream |
+		  (self normalize: aString) do: [ :each | stream nextPutAll: (foldings at: each ifAbsent: [ each asString ]) ] ]
 ]
 
 { #category : 'persistence' }
@@ -158,6 +210,18 @@ CBLibrary >> exportXMLTo: aFileReference [
 ]
 
 { #category : 'registries' }
+CBLibrary >> hasAuthorNamed: aString [
+
+	^ authors includesKey: (self class normalize: aString)
+]
+
+{ #category : 'registries' }
+CBLibrary >> hasPublisherNamed: aString [
+
+	^ publishers includesKey: (self class normalize: aString)
+]
+
+{ #category : 'registries' }
 CBLibrary >> hasSeriesNamed: aString [
 
 	^ series includesKey: (self class normalize: aString)
@@ -235,6 +299,19 @@ CBLibrary >> seriesNamed: aString [
 CBLibrary >> unknownPublisher [
 
 	^ self publisherNamed: ''
+]
+
+{ #category : 'albums' }
+CBLibrary >> update: anAlbum with: aBlock [
+	"Apply aBlock to anAlbum, keeping series album lists consistent if aBlock changes the series."
+
+	| oldSeries |
+	oldSeries := anAlbum series.
+	aBlock value: anAlbum.
+	oldSeries == anAlbum series ifFalse: [
+			oldSeries removeAlbum: anAlbum.
+			anAlbum series addAlbum: anAlbum ].
+	^ anAlbum
 ]
 
 { #category : 'accessing' }
