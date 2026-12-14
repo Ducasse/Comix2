@@ -1,7 +1,7 @@
 "
 I am the series window, used to check the gaps of a series: a filterable list of the series and, for the selected series, its owned albums with the missing numbers.
 
-The album list (`CBSeriesLine`) shows the owned albums by number, greyed lines for the missing ranges in between, then the unnumbered albums under a heading. A summary line lists the missing numbers. Double clicking an album opens the editor in a dialog. Ticking ""Edit beside"" shows a `CBAlbumEditorPresenter` beside the albums, filled with the selected album, with a Save button.
+The album list (`CBSeriesLine`) shows the owned albums by number, greyed lines for the missing ranges in between, then the unnumbered albums under a heading. A summary line lists the missing numbers. Double clicking an album opens the editor in a dialog. Ticking ""Complete series"" marks the selected series as finished (no album is missing after the last one) and saves the library. ""Edit beside"" shows a `CBAlbumEditorPresenter` beside the albums, filled with the selected album, with a Save button.
 
 ## Examples
 
@@ -31,7 +31,8 @@ Class {
 		'summaryLabel',
 		'editorCheckBox',
 		'editor',
-		'saveButton'
+		'saveButton',
+		'completeCheckBox'
 	],
 	#category : 'CBComix-UI-Presenters',
 	#package : 'CBComix-UI',
@@ -103,14 +104,22 @@ CBSeriesPresenter >> albumList [
 	^ albumList
 ]
 
+{ #category : 'accessing' }
+CBSeriesPresenter >> completeCheckBox [
+
+	^ completeCheckBox
+]
+
 { #category : 'initialization' }
 CBSeriesPresenter >> connectPresenters [
 
 	seriesFilter whenTextChangedDo: [ self refreshSeries ].
-	seriesTable whenSelectionChangedDo: [ self refreshAlbums ].
+	seriesTable whenSelectionChangedDo: [
+			self refreshAlbums.
+			self selectFirstAlbum ].
+	completeCheckBox whenChangedDo: [ :state | self markSelectedSeriesComplete: state ].
 	albumList whenSelectionChangedDo: [ self editSelectedLine ].
-	albumList whenActivatedDo: [ :selection |
-		selection selectedItems do: [ :line | line withAlbumDo: [ :album | self application openEditorOn: album ] ] ].
+	albumList whenActivatedDo: [ :selection | self openEditorsOn: selection selectedItems ].
 	editorCheckBox whenChangedDo: [ self updateEditorVisibility ].
 	saveButton action: [ self saveEditedAlbum ].
 	self application whenLibraryChangedDo: [ self refresh ] for: self
@@ -198,6 +207,11 @@ CBSeriesPresenter >> initializePresenters [
 	self initializeSeriesTable.
 	self initializeAlbumList.
 	summaryLabel := self newLabel.
+	completeCheckBox := self newCheckBox
+		                    label: 'Complete series';
+		                    help: 'The series is finished: no album is missing after the last one';
+		                    disable;
+		                    yourself.
 	self initializeEditor.
 	self refresh
 ]
@@ -245,7 +259,12 @@ CBSeriesPresenter >> layoutShowingEditor: aBoolean [
 	albums := SpBoxLayout newTopToBottom
 		          spacing: 4;
 		          add: summaryLabel expand: false;
-		          add: editorCheckBox expand: false;
+		          add: (SpBoxLayout newLeftToRight
+				           spacing: 8;
+				           add: completeCheckBox expand: false;
+				           add: editorCheckBox expand: false;
+				           yourself)
+		          expand: false;
 		          add: albumList;
 		          yourself.
 	^ SpPanedLayout newLeftToRight
@@ -272,6 +291,19 @@ CBSeriesPresenter >> layoutShowingEditor: aBoolean [
 		  yourself
 ]
 
+{ #category : 'actions' }
+CBSeriesPresenter >> markSelectedSeriesComplete: aBoolean [
+
+	seriesTable selectedItem ifNotNil: [ :series | self application series: series complete: aBoolean ]
+]
+
+{ #category : 'actions' }
+CBSeriesPresenter >> openEditorsOn: someLines [
+	"Open an album editor on each album of someLines; placeholder lines have none"
+
+	someLines do: [ :line | line withAlbumDo: [ :album | self application openEditorOn: album ] ]
+]
+
 { #category : 'updating' }
 CBSeriesPresenter >> refresh [
 
@@ -281,14 +313,21 @@ CBSeriesPresenter >> refresh [
 
 { #category : 'updating' }
 CBSeriesPresenter >> refreshAlbums [
+	"Show the albums of the selected series and whether it is complete. Showing it changes nothing: the application ignores a complete state equal to the current one"
 
 	seriesTable selectedItems
 		ifEmpty: [
 				albumList items: #(  ).
-				summaryLabel label: '' ]
+				summaryLabel label: ''.
+				completeCheckBox
+					state: false;
+					disable ]
 		ifNotEmpty: [ :selection |
 				albumList items: (self class linesFor: selection first).
-				summaryLabel label: (self class summaryFor: selection first) ]
+				summaryLabel label: (self class summaryFor: selection first).
+				completeCheckBox
+					state: selection first isComplete;
+					enable ]
 ]
 
 { #category : 'updating' }
@@ -326,13 +365,20 @@ CBSeriesPresenter >> selectAlbum: anAlbum [
 	albumList items detect: [ :each | each hasAlbum: anAlbum ] ifFound: [ :line | albumList selectItem: line ]
 ]
 
-{ #category : 'accessing' }
+{ #category : 'selecting' }
+CBSeriesPresenter >> selectFirstAlbum [
+	"Select the first owned album of the selected series, so that the editor shows an album of that series"
+
+	albumList items detect: [ :line | line isPlaceholder not ] ifFound: [ :line | albumList selectItem: line ]
+]
+
+{ #category : 'selecting' }
 CBSeriesPresenter >> selectSeries: aSeries [
+	"Select aSeries; the selection change shows its albums and selects the first one"
 
 	seriesFilter text: ''.
 	self refreshSeries.
-	seriesTable selectItem: aSeries.
-	self refreshAlbums
+	seriesTable selectItem: aSeries
 ]
 
 { #category : 'accessing' }

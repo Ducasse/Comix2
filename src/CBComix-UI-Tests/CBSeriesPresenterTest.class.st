@@ -19,6 +19,20 @@ CBSeriesPresenterTest >> presentersIn: aLayout [
 				  ifFalse: [ self presentersIn: each ] ]
 ]
 
+{ #category : 'tests - complete' }
+CBSeriesPresenterTest >> testCheckingCompleteMarksTheSeries [
+
+	| presenter |
+	presenter := CBSeriesPresenter newApplication: app.
+	presenter selectSeries: gaston1 series.
+	presenter completeCheckBox state: true.
+	self assert: gaston1 series isComplete.
+	self assert: presenter completeCheckBox state.
+	self assert: (presenter displayedLines anySatisfy: [ :each | each isPlaceholder not ]).
+	presenter completeCheckBox state: false.
+	self deny: gaston1 series isComplete
+]
+
 { #category : 'tests - editor' }
 CBSeriesPresenterTest >> testCheckingShowsTheEditorBesideTheAlbums [
 
@@ -28,6 +42,20 @@ CBSeriesPresenterTest >> testCheckingShowsTheEditorBesideTheAlbums [
 	self assert: presenter isShowingEditor.
 	self assert: ((self presentersIn: presenter layout) includes: presenter editor).
 	self assert: ((self presentersIn: presenter layout) includes: presenter albumList)
+]
+
+{ #category : 'tests - complete' }
+CBSeriesPresenterTest >> testCompleteCheckBoxShowsTheSelectedSeries [
+
+	| presenter |
+	asterix isComplete: true.
+	presenter := CBSeriesPresenter newApplication: app.
+	self deny: presenter completeCheckBox isEnabled.
+	presenter selectSeries: asterix.
+	self assert: presenter completeCheckBox isEnabled.
+	self assert: presenter completeCheckBox state.
+	presenter selectSeries: gaston1 series.
+	self deny: presenter completeCheckBox state
 ]
 
 { #category : 'tests - editor' }
@@ -139,6 +167,34 @@ CBSeriesPresenterTest >> testSelectingAnAlbumFillsTheEditor [
 	self deny: presenter editor isNew.
 	self assert: presenter editor titleField text equals: 'Astérix gladiateur'.
 	self assert: presenter editor seriesField text equals: 'Astérix'
+]
+
+{ #category : 'tests - editor' }
+CBSeriesPresenterTest >> testSelectingAnotherSeriesEditsItsFirstAlbum [
+
+	| presenter firstLine |
+	presenter := CBSeriesPresenter newApplication: app.
+	presenter editorCheckBox state: true.
+	presenter selectSeries: asterix.
+	presenter selectAlbum: asterix4.
+	presenter selectSeries: gaston1 series.
+	firstLine := presenter displayedLines detect: [ :each | each isPlaceholder not ].
+	self assert: presenter albumList selectedItem identicalTo: firstLine.
+	firstLine withAlbumDo: [ :album | self assert: presenter editor album identicalTo: album ].
+	self assert: presenter editor album series identicalTo: gaston1 series
+]
+
+{ #category : 'tests - complete' }
+CBSeriesPresenterTest >> testShowingASeriesDoesNotChangeIt [
+
+	| presenter changes |
+	changes := 0.
+	app whenLibraryChangedDo: [ changes := changes + 1 ] for: self.
+	presenter := CBSeriesPresenter newApplication: app.
+	presenter selectSeries: asterix.
+	presenter selectSeries: gaston1 series.
+	app unsubscribe: self.
+	self assert: changes equals: 0
 ]
 
 { #category : 'tests - editor' }

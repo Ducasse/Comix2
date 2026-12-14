@@ -84,6 +84,21 @@ CBComixApplicationFolderTest >> testEmptyFolderKeepsAndSavesTheCurrentLibrary [
 ]
 
 { #category : 'tests' }
+CBComixApplicationFolderTest >> testImportStartsInTheLibraryFolder [
+
+	| folderApp |
+	self write: library in: root / 'Comix' as: 'BD.5.xml'.
+	folderApp := CBTestComixApplication onFolder: root / 'Comix'.
+	self assert: folderApp importFolder equals: root / 'Comix'
+]
+
+{ #category : 'tests' }
+CBComixApplicationFolderTest >> testImportWithoutFolderStartsInTheImageDirectory [
+
+	self assert: app importFolder equals: FileLocator imageDirectory asFileReference
+]
+
+{ #category : 'tests' }
 CBComixApplicationFolderTest >> testLibraryFolderInMissingOrInvalidPreferences [
 
 	| preferences |

@@ -32,7 +32,7 @@ CBLauncherPresenterTest >> testCommandsOpenTheTools [
 
 	self
 		assert: (launcher class commands collect: [ :each | each second ] as: Array)
-		equals: #( #openLookup #openSeries #openNewAlbumEditor #openAuthors #importLatestXMLFile #save #openPreferences )
+		equals: #( #openLookup #openSeries #openNewAlbumEditor #openAuthors #chooseXMLFileToImport #save #openPreferences )
 ]
 
 { #category : 'tests' }

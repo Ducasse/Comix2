@@ -21,7 +21,7 @@ CBComixApplication exampleLookupAndSeries
 1. `CBComixApplication class>>default` is the application of the Comix world menu entries (`menuCommandOn:`): it works on the remembered folder (by default `~/Documents/Comix`), so its windows refresh each other. `CBComixApplication default run` opens its launcher. `CBComixApplication class>>reset` forgets it, so that the next one reads the preferences again.
 2. `CBComixApplication onFolder: aFolder` works on the library of a folder; `CBComixApplication on: aLibrary` works on a library without saving it. Opening a folder makes its library `CBLibrary current`.
 3. Presenters reach me as their application and subscribe with `whenLibraryChangedDo:for:`; they unsubscribe (`unsubscribe:`) when their window closes.
-4. `libraryFolder:` (the Preferences… menu entry) switches to another folder. `importXMLFile:` (the Import XML… menu entry, on the latest BD.<number>.xml file of the image directory) replaces my library after confirmation and saves it as a new version.
+4. `libraryFolder:` (the Preferences… menu entry) switches to another folder. `importXMLFile:` (the Import XML button and menu entry, through `chooseXMLFileToImport`, on a file chosen from my library folder, or from the image directory when I have none) replaces my library after confirmation and saves it as a new version.
 
 Changes made to the library from a script are neither saved nor announced: send `announceChange` to save them and refresh the windows.
 "
@@ -149,8 +149,8 @@ CBComixApplication class >> menuCommandOn: aBuilder [
 					action: [ self default openNewAlbumEditor ].
 				(aBuilder item: #'Comix import XML')
 					label: 'Import XML…';
-					help: 'Replace the library by the BD.<number>.xml file of the image directory with the largest number';
-					action: [ self default importLatestXMLFile ].
+					help: 'Replace the library by the content of an XML file, chosen from the library folder';
+					action: [ self default chooseXMLFileToImport ].
 				(aBuilder item: #'Comix preferences')
 					label: 'Preferences…';
 					help: 'Choose the folder keeping the versions of the library';
@@ -209,6 +209,20 @@ CBComixApplication >> announcer [
 	^ announcer
 ]
 
+{ #category : 'import' }
+CBComixApplication >> chooseXMLFileToImport [
+	"Let the user choose an XML file, starting in my library folder, and replace my library by its content"
+
+	| selection |
+	selection := StOpenFilePresenter new
+		             openFolder: self importFolder;
+		             title: 'Import a Comix XML file';
+		             extensions: #( 'xml' ) named: 'XML files';
+		             openModal.
+	(selection isNil or: [ selection isEmpty ]) ifTrue: [ ^ false ].
+	^ self importXMLFile: selection first asFileReference
+]
+
 { #category : 'actions' }
 CBComixApplication >> createAlbumFrom: anEditor [
 	"Create a new album with the values of anEditor, add it to my library and answer it."
@@ -232,10 +246,11 @@ CBComixApplication >> editorOn: anAlbum [
 		  yourself
 ]
 
-{ #category : 'actions' }
-CBComixApplication >> importLatestXMLFile [
+{ #category : 'import' }
+CBComixApplication >> importFolder [
+	"Answer where the import starts looking for XML files: my library folder, or the image directory when I have none"
 
-	^ self importXMLFile: (self class latestXMLFileIn: FileLocator imageDirectory asFileReference)
+	^ self libraryFolder ifNil: [ FileLocator imageDirectory asFileReference ]
 ]
 
 { #category : 'actions' }
@@ -458,6 +473,15 @@ CBComixApplication >> savePreferences [
 						 at: 'libraryFolder' put: self libraryFolder fullName;
 						 yourself)
 				onStreamPretty: stream ]
+]
+
+{ #category : 'actions' }
+CBComixApplication >> series: aSeries complete: aBoolean [
+	"Mark aSeries as complete or not, and save the library"
+
+	aSeries isComplete = aBoolean ifTrue: [ ^ self ].
+	aSeries isComplete: aBoolean.
+	self announceChange
 ]
 
 { #category : 'initialization' }

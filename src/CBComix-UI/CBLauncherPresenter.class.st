@@ -35,7 +35,7 @@ CBLauncherPresenter class >> commands [
 	^ #( #( 'Albums' #openLookup 'Search the owned albums: "Do I have it?"' )
 	     #( 'Series' #openSeries 'Check the series and their missing numbers' )
 	     #( 'New album' #openNewAlbumEditor 'Enter new albums' ) #( 'Authors' #openAuthors 'Fix and unify the names of the authors' )
-	     #( 'Import XML' #importLatestXMLFile 'Replace the library by the BD.<number>.xml file of the image directory with the largest number' )
+	     #( 'Import XML' #chooseXMLFileToImport 'Replace the library by the content of an XML file, chosen from the library folder' )
 	     #( 'Save' #save 'Save the library now in the library folder (changes are also saved automatically)' )
 	     #( 'Preferences' #openPreferences 'Choose the folder keeping the versions of the library' ) )
 ]
