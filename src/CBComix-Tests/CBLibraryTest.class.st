@@ -13,6 +13,16 @@ Class {
 	#tag : 'Core'
 }
 
+{ #category : 'helpers' }
+CBLibraryTest >> albumNumber: anInteger by: authorNames [
+
+	^ library addAlbum: (CBAlbum new
+			   series: (library seriesNamed: 'Astérix');
+			   number: anInteger;
+			   authors: (authorNames collect: [ :each | library authorNamed: each ]);
+			   yourself)
+]
+
 { #category : 'running' }
 CBLibraryTest >> setUp [
 
@@ -66,6 +76,18 @@ CBLibraryTest >> testAddProjection [
 		identicalTo: projection
 ]
 
+{ #category : 'tests - authors' }
+CBLibraryTest >> testAlbumsOfAuthor [
+
+	| one two |
+	one := self albumNumber: 1 by: #( 'Goscinny, René' 'Uderzo, Albert' ).
+	two := self albumNumber: 2 by: #( 'Goscinny, René' ).
+	self albumNumber: 3 by: #( 'Uderzo, Albert' ).
+	self assertCollection: (library albumsOfAuthor: (library authorNamed: 'Goscinny, René')) hasSameElements: {
+			one.
+			two }
+]
+
 { #category : 'tests' }
 CBLibraryTest >> testAllTags [
 
@@ -76,10 +98,23 @@ CBLibraryTest >> testAllTags [
 	self assert: library allTags equals: #( #belgian #humor ) asSet
 ]
 
+{ #category : 'tests - authors' }
+CBLibraryTest >> testAuthorLastNameFirstNameIsTheRegisteredAuthor [
+
+	self assert: (library authorLastName: ' Goscinny ' firstName: 'René') identicalTo: (library authorNamed: 'goscinny, rené')
+]
+
 { #category : 'tests' }
 CBLibraryTest >> testCurrent [
 
 	self assert: (CBLibrary current isMemberOf: CBLibrary)
+]
+
+{ #category : 'tests - authors' }
+CBLibraryTest >> testDifferentFirstNamesAreDifferentAuthors [
+
+	self deny: (library authorNamed: 'Goscinny, René') identicalTo: (library authorNamed: 'Goscinny, Anne').
+	self deny: (library authorNamed: 'Goscinny, René') identicalTo: (library authorNamed: 'Goscinny')
 ]
 
 { #category : 'tests' }
@@ -99,6 +134,44 @@ CBLibraryTest >> testHasSeriesNamed [
 	self deny: (library hasSeriesNamed: 'Gaston').
 	library seriesNamed: 'Gaston'.
 	self assert: (library hasSeriesNamed: 'GASTON')
+]
+
+{ #category : 'tests - authors' }
+CBLibraryTest >> testIsOneEditFrom [
+
+	self assert: (CBLibrary is: 'gosciny' oneEditFrom: 'goscinny').
+	self assert: (CBLibrary is: 'goscinny' oneEditFrom: 'gosciny').
+	self assert: (CBLibrary is: 'franquin' oneEditFrom: 'franquyn').
+	self assert: (CBLibrary is: 'herge' oneEditFrom: 'hergex').
+	self deny: (CBLibrary is: 'herge' oneEditFrom: 'herge').
+	self deny: (CBLibrary is: 'uderzo, albert' oneEditFrom: 'uderzo, marcel').
+	self deny: (CBLibrary is: 'abc' oneEditFrom: 'abcde').
+	self deny: (CBLibrary is: 'abcd' oneEditFrom: 'bacd')
+]
+
+{ #category : 'tests - authors' }
+CBLibraryTest >> testMergeAuthorIntoKeepsTheAuthorsOrder [
+
+	| album herge herge2 |
+	album := self albumNumber: 1 by: #( 'Herge' 'Jacobs' ).
+	herge := library authorNamed: 'Herge'.
+	herge2 := library authorNamed: 'Hergé'.
+	library mergeAuthor: herge into: herge2.
+	self assert: (album authors collect: [ :each | each name ] as: Array) equals: #( 'Hergé' 'Jacobs' ).
+	self deny: (library hasAuthorNamed: 'Herge')
+]
+
+{ #category : 'tests - authors' }
+CBLibraryTest >> testMergedAuthorKnowsTheAuthorItWasMergedInto [
+
+	| herge herge2 |
+	herge := library authorNamed: 'Herge'.
+	herge2 := library authorNamed: 'Hergé'.
+	self assert: herge current identicalTo: herge.
+	library mergeAuthor: herge into: herge2.
+	self assert: herge current identicalTo: herge2.
+	library mergeAuthor: herge2 into: (library authorNamed: 'Remi, Georges').
+	self assert: herge current identicalTo: (library authorNamed: 'Remi, Georges')
 ]
 
 { #category : 'tests' }
@@ -163,6 +236,45 @@ CBLibraryTest >> testRemoveAlbumUnregistersFromSeries [
 	self assert: (library seriesNamed: 'Gaston') albums isEmpty
 ]
 
+{ #category : 'tests - authors' }
+CBLibraryTest >> testRemoveUnusedAuthors [
+
+	self albumNumber: 1 by: #( 'Uderzo, Albert' ).
+	library authorNamed: 'Nobody'.
+	library removeUnusedAuthors.
+	self assert: (library allAuthors collect: [ :each | each name ] as: Array) equals: #( 'Uderzo, Albert' )
+]
+
+{ #category : 'tests - authors' }
+CBLibraryTest >> testRenameAuthorFixesAllItsAlbums [
+
+	| typo one two |
+	one := self albumNumber: 1 by: #( 'Gosciny, René' ).
+	two := self albumNumber: 2 by: #( 'Gosciny, René' ).
+	typo := library authorNamed: 'Gosciny, René'.
+	self assert: (library renameAuthor: typo lastName: 'Goscinny' firstName: 'René') identicalTo: typo.
+	self assert: typo name equals: 'Goscinny, René'.
+	self assert: one authors first identicalTo: typo.
+	self assert: two authors first identicalTo: typo.
+	self assert: (library authorNamed: 'Goscinny, René') identicalTo: typo.
+	self deny: (library hasAuthorNamed: 'Gosciny, René')
+]
+
+{ #category : 'tests - authors' }
+CBLibraryTest >> testRenameAuthorToAnExistingNameMergesThem [
+
+	| typo right both onlyTypo |
+	both := self albumNumber: 1 by: #( 'Gosciny' 'Goscinny, René' ).
+	onlyTypo := self albumNumber: 2 by: #( 'Gosciny' ).
+	typo := library authorNamed: 'Gosciny'.
+	right := library authorNamed: 'Goscinny, René'.
+	self assert: (library renameAuthor: typo lastName: 'Goscinny' firstName: 'René') identicalTo: right.
+	self assert: both authors asArray equals: { right }.
+	self assert: onlyTypo authors asArray equals: { right }.
+	self deny: (library hasAuthorNamed: 'Gosciny').
+	self assert: library allAuthors asArray equals: { right }
+]
+
 { #category : 'tests' }
 CBLibraryTest >> testSTONDoesNotSaveProjections [
 
@@ -216,6 +328,32 @@ CBLibraryTest >> testSearchNormalizeDoesNotChangeRegistryIdentity [
 
 	library authorNamed: 'Hergé'.
 	self deny: (library hasAuthorNamed: 'Herge')
+]
+
+{ #category : 'tests - authors' }
+CBLibraryTest >> testSuspectedDuplicateAuthors [
+
+	| names |
+	#( 'Hergé' 'Herge' 'Goscinny, René' 'Goscinny' 'Gosciny, René' 'Franquin' 'Uderzo, Albert' 'Uderzo, Marcel' ) do: [ :each |
+		library authorNamed: each ].
+	names := library suspectedDuplicateAuthors collect: [ :group | group collect: [ :each | each name ] as: Set ] as: Set.
+	self assert: names equals: {
+			#( 'Hergé' 'Herge' ) asSet.
+			#( 'Goscinny, René' 'Goscinny' 'Gosciny, René' ) asSet } asSet
+]
+
+{ #category : 'tests - authors' }
+CBLibraryTest >> testSuspectedDuplicatesWithAMisspelledLastNameAndAMissingFirstName [
+
+	library authorNamed: 'Goscinny'.
+	library authorNamed: 'Gosciny, René'.
+	library authorNamed: 'Uderzo, Albert'.
+	library authorNamed: 'Uderso, Marcel'.
+	library authorNamed: 'Morris, Maurice'.
+	library authorNamed: 'Morris, Maurise'.
+	self
+		assert: (library suspectedDuplicateAuthors collect: [ :group | group collect: [ :each | each name ] as: Array ] as: Array)
+		equals: #( #( 'Goscinny' 'Gosciny, René' ) #( 'Morris, Maurice' 'Morris, Maurise' ) )
 ]
 
 { #category : 'tests' }

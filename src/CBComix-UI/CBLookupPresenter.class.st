@@ -41,8 +41,9 @@ Class {
 
 { #category : 'printing' }
 CBLookupPresenter class >> authorsText: anAlbum [
+	"Join the author names with ';', since a name may contain a comma ('Goscinny, René')"
 
-	^ ', ' join: (anAlbum authors collect: [ :each | each name ])
+	^ '; ' join: (anAlbum authors collect: [ :each | each name ])
 ]
 
 { #category : 'examples' }

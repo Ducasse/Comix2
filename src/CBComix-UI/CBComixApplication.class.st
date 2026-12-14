@@ -42,6 +42,18 @@ Class {
 	#tag : 'Application'
 }
 
+{ #category : 'printing' }
+CBComixApplication class >> count: anInteger of: aNoun [
+	"Answer '1 author' or '3 authors'"
+
+	^ anInteger = 1
+		  ifTrue: [ '1 {1}' format: { aNoun } ]
+		  ifFalse: [
+				  '{1} {2}s' format: {
+						  anInteger.
+						  aNoun } ]
+]
+
 { #category : 'accessing' }
 CBComixApplication class >> default [
 	"The application shared by the world menu entries, so that its windows refresh each other.
@@ -118,6 +130,10 @@ CBComixApplication class >> menuCommandOn: aBuilder [
 				(aBuilder item: #'Comix series')
 					label: 'Series';
 					action: [ self default openSeries ].
+				(aBuilder item: #'Comix authors')
+					label: 'Authors';
+					help: 'Fix and unify the names of the authors';
+					action: [ self default openAuthors ].
 				(aBuilder item: #'Comix new album')
 					label: 'New album…';
 					action: [ self default openNewAlbumEditor ].
@@ -275,6 +291,22 @@ CBComixApplication >> newAlbumEditor [
 ]
 
 { #category : 'opening' }
+CBComixApplication >> openAuthors [
+
+	^ (CBAuthorsPresenter newApplication: self)
+		  open;
+		  yourself
+]
+
+{ #category : 'opening' }
+CBComixApplication >> openAuthorsOn: anAuthor [
+
+	^ self openAuthors
+		  selectAuthor: anAuthor;
+		  yourself
+]
+
+{ #category : 'opening' }
 CBComixApplication >> openEditorOn: anAlbum [
 
 	^ (self editorOn: anAlbum)
@@ -336,6 +368,40 @@ CBComixApplication >> removeAlbum: anAlbum [
 	library removeAlbum: anAlbum.
 	self announceChange.
 	^ true
+]
+
+{ #category : 'actions' }
+CBComixApplication >> removeUnusedAuthors [
+	"Forget the authors of no album after confirmation. Answer whether some were removed"
+
+	| unused |
+	unused := library unusedAuthors.
+	unused ifEmpty: [
+			self inform: 'No unused author.'.
+			^ false ].
+	(self confirm: ('Remove {1} of no album?' format: { (self class count: unused size of: 'author') })) ifFalse: [ ^ false ].
+	library removeUnusedAuthors.
+	self announceChange.
+	^ true
+]
+
+{ #category : 'actions' }
+CBComixApplication >> renameAuthors: someAuthors lastName: aLastName firstName: aFirstName [
+	"Give someAuthors these names after confirmation: one author is renamed, several are merged into one. Answer the remaining author, nil when nothing changed"
+
+	| albums name remaining |
+	(someAuthors isEmpty or: [ aLastName trimBoth isEmpty ]) ifTrue: [ ^ nil ].
+	albums := (someAuthors flatCollect: [ :each | library albumsOfAuthor: each ]) asIdentitySet.
+	name := CBAuthor nameOfLastName: aLastName firstName: aFirstName.
+	(self confirm: ('Rename {1} ({2}) as ''{3}''?' format: {
+				  (self class count: someAuthors size of: 'author').
+				  (self class count: albums size of: 'album').
+				  name })) ifFalse: [ ^ nil ].
+	remaining := someAuthors
+		             inject: nil
+		             into: [ :result :each | library renameAuthor: each lastName: aLastName firstName: aFirstName ].
+	self announceChange.
+	^ remaining
 ]
 
 { #category : 'actions' }

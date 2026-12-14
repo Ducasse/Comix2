@@ -25,6 +25,19 @@ CBSeriesLineTest >> testAlbumLine [
 ]
 
 { #category : 'tests' }
+CBSeriesLineTest >> testHasAlbum [
+
+	| album |
+	album := CBAlbum new
+		         series: (CBSeries named: 'Gaston');
+		         number: 1;
+		         yourself.
+	self assert: ((CBSeriesLine album: album) hasAlbum: album).
+	self deny: ((CBSeriesLine album: album) hasAlbum: CBAlbum new).
+	self deny: ((CBSeriesLine missing: (2 to: 3)) hasAlbum: album)
+]
+
+{ #category : 'tests' }
 CBSeriesLineTest >> testHeadingLine [
 
 	| line |

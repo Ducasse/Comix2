@@ -220,6 +220,18 @@ CBAlbum >> removeAuthor: anAuthor [
 	authors remove: anAuthor ifAbsent: [ ]
 ]
 
+{ #category : 'authors' }
+CBAlbum >> replaceAuthor: anAuthor with: otherAuthor [
+	"Put otherAuthor at the place of anAuthor in my authors; when I already have otherAuthor, just drop anAuthor"
+
+	| index |
+	index := authors indexOf: anAuthor.
+	index = 0 ifTrue: [ ^ self ].
+	(authors includes: otherAuthor)
+		ifTrue: [ authors removeIndex: index ]
+		ifFalse: [ authors at: index put: otherAuthor ]
+]
+
 { #category : 'searching' }
 CBAlbum >> searchText [
 	"Answer the text a query is matched against: title, series name and author names."

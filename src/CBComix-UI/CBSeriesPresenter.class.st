@@ -1,22 +1,25 @@
 "
 I am the series window, used to check the gaps of a series: a filterable list of the series and, for the selected series, its owned albums with the missing numbers.
 
-The album list (`CBSeriesLine`) shows the owned albums by number, greyed lines for the missing ranges in between, then the unnumbered albums under a heading. A summary line lists the missing numbers. Double clicking an album opens the editor.
+The album list (`CBSeriesLine`) shows the owned albums by number, greyed lines for the missing ranges in between, then the unnumbered albums under a heading. A summary line lists the missing numbers. Double clicking an album opens the editor in a dialog. Ticking ""Edit beside"" shows a `CBAlbumEditorPresenter` beside the albums, filled with the selected album, with a Save button.
 
 ## Examples
 
 ```
 CBSeriesPresenter exampleAsterixGaps
+CBSeriesPresenter exampleEditBeside
 ```
 
 ## Design Rationale
 
 - The lines are computed on the class side (`linesFor:`, `summaryFor:`) from a `CBSeries`, so they can be checked without opening a window.
 - Missing ranges are greyed placeholders inside the list rather than a separate list, so that the gaps are seen where they are.
+- The editor beside the albums is the same presenter as the editor dialog: saving goes through `CBComixApplication>>saveAlbum:from:`, which saves the library and refreshes the windows. Save stays disabled until an album is selected, so that it never creates an album.
+- Showing or hiding the editor replaces my whole layout (`updateEditorVisibility` sends `layout:` with `layoutShowingEditor:`). Replacing only the albums pane with a layout (`SpPanedLayout>>replaceSecond:`) fails in Morphic once the window is open.
 
 ## Usage
 
-`CBComixApplication>>openSeries` creates and opens me; `openSeriesOn:` also selects a series (used by the lookup window). I subscribe to `CBLibraryChanged`, keep the selected series on refresh when it is still listed, and unsubscribe when my window closes.
+`CBComixApplication>>openSeries` creates and opens me; `openSeriesOn:` also selects a series (used by the lookup window). I subscribe to `CBLibraryChanged`, keep the selected series on refresh when it is still listed, and unsubscribe when my window closes. Selecting a placeholder line keeps the album shown in the editor.
 "
 Class {
 	#name : 'CBSeriesPresenter',
@@ -25,7 +28,10 @@ Class {
 		'seriesFilter',
 		'seriesTable',
 		'albumList',
-		'summaryLabel'
+		'summaryLabel',
+		'editorCheckBox',
+		'editor',
+		'saveButton'
 	],
 	#category : 'CBComix-UI-Presenters',
 	#package : 'CBComix-UI',
@@ -41,6 +47,20 @@ CBSeriesPresenter class >> exampleAsterixGaps [
 	presenter := self instanceSample.
 	presenter selectSeries: (presenter application library seriesNamed: 'Astérix').
 	^ presenter open
+]
+
+{ #category : 'examples' }
+CBSeriesPresenter class >> exampleEditBeside [
+	"Open the series window on Astérix 4 with the album editor beside the albums"
+
+	<example>
+	| presenter |
+	presenter := self instanceSample.
+	presenter selectSeries: (presenter application library seriesNamed: 'Astérix').
+	presenter open.
+	presenter albumList selectIndex: 3.
+	presenter editorCheckBox state: true.
+	^ presenter
 ]
 
 { #category : 'instances' }
@@ -77,32 +97,29 @@ CBSeriesPresenter class >> summaryFor: aSeries [
 	^ 'Missing: ' , (', ' join: (ranges collect: [ :each | CBSeriesLine rangeText: each ]))
 ]
 
+{ #category : 'accessing' }
+CBSeriesPresenter >> albumList [
+
+	^ albumList
+]
+
 { #category : 'initialization' }
 CBSeriesPresenter >> connectPresenters [
 
 	seriesFilter whenTextChangedDo: [ self refreshSeries ].
 	seriesTable whenSelectionChangedDo: [ self refreshAlbums ].
+	albumList whenSelectionChangedDo: [ self editSelectedLine ].
 	albumList whenActivatedDo: [ :selection |
 		selection selectedItems do: [ :line | line withAlbumDo: [ :album | self application openEditorOn: album ] ] ].
+	editorCheckBox whenChangedDo: [ self updateEditorVisibility ].
+	saveButton action: [ self saveEditedAlbum ].
 	self application whenLibraryChangedDo: [ self refresh ] for: self
 ]
 
 { #category : 'layout' }
 CBSeriesPresenter >> defaultLayout [
 
-	^ SpPanedLayout newLeftToRight
-		  positionOfSlider: 40 percent;
-		  add: (SpBoxLayout newTopToBottom
-				   spacing: 4;
-				   add: seriesFilter expand: false;
-				   add: seriesTable;
-				   yourself);
-		  add: (SpBoxLayout newTopToBottom
-				   spacing: 4;
-				   add: summaryLabel expand: false;
-				   add: albumList;
-				   yourself);
-		  yourself
+	^ self layoutShowingEditor: false
 ]
 
 { #category : 'accessing' }
@@ -117,6 +134,28 @@ CBSeriesPresenter >> displayedSeries [
 	^ seriesTable items
 ]
 
+{ #category : 'editor' }
+CBSeriesPresenter >> editSelectedLine [
+	"Fill the editor with the album of the selected line; a placeholder line changes nothing"
+
+	albumList selectedItem ifNotNil: [ :line |
+			line withAlbumDo: [ :album |
+					editor edit: album.
+					saveButton enable ] ]
+]
+
+{ #category : 'accessing' }
+CBSeriesPresenter >> editor [
+
+	^ editor
+]
+
+{ #category : 'accessing' }
+CBSeriesPresenter >> editorCheckBox [
+
+	^ editorCheckBox
+]
+
 { #category : 'accessing' }
 CBSeriesPresenter >> filterSeries: aString [
 
@@ -125,11 +164,47 @@ CBSeriesPresenter >> filterSeries: aString [
 ]
 
 { #category : 'initialization' }
+CBSeriesPresenter >> initializeAlbumList [
+
+	albumList := self newList.
+	albumList
+		display: [ :line | line label ];
+		displayColor: [ :line |
+				line isPlaceholder
+					ifTrue: [ Color gray ]
+					ifFalse: [ self theme textColor ] ]
+]
+
+{ #category : 'initialization' }
+CBSeriesPresenter >> initializeEditor [
+
+	editorCheckBox := self newCheckBox
+		                  label: 'Edit beside';
+		                  help: 'Show the album editor beside the albums, on the selected album';
+		                  yourself.
+	editor := self instantiate: CBAlbumEditorPresenter.
+	saveButton := self newButton
+		              label: 'Save';
+		              disable;
+		              yourself
+]
+
+{ #category : 'initialization' }
 CBSeriesPresenter >> initializePresenters [
 
 	seriesFilter := self newTextInput
 		                placeholder: 'Filter series…';
 		                yourself.
+	self initializeSeriesTable.
+	self initializeAlbumList.
+	summaryLabel := self newLabel.
+	self initializeEditor.
+	self refresh
+]
+
+{ #category : 'initialization' }
+CBSeriesPresenter >> initializeSeriesTable [
+
 	seriesTable := self newTable.
 	seriesTable
 		addColumn: (SpStringTableColumn title: 'Series' evaluated: [ :series | series name ]);
@@ -141,16 +216,7 @@ CBSeriesPresenter >> initializePresenters [
 							  ifTrue: [ '✓' ]
 							  ifFalse: [ '' ] ])
 				 width: 70;
-				 yourself).
-	albumList := self newList.
-	albumList
-		display: [ :line | line label ];
-		displayColor: [ :line |
-				line isPlaceholder
-					ifTrue: [ Color gray ]
-					ifFalse: [ self theme textColor ] ].
-	summaryLabel := self newLabel.
-	self refresh
+				 yourself)
 ]
 
 { #category : 'initialization' }
@@ -160,7 +226,50 @@ CBSeriesPresenter >> initializeWindow: aWindowPresenter [
 	aWindowPresenter
 		title: 'Comix — Series';
 		initialExtent: 900 @ 600;
-		whenClosedDo: [ self application unsubscribe: self ]
+		whenClosedDo: [
+				self application unsubscribe: self.
+				self application unsubscribe: editor ]
+]
+
+{ #category : 'testing' }
+CBSeriesPresenter >> isShowingEditor [
+
+	^ editorCheckBox state
+]
+
+{ #category : 'layout' }
+CBSeriesPresenter >> layoutShowingEditor: aBoolean [
+	"Answer my layout: the series, then the albums, with the editor and its Save button beside them when aBoolean is true"
+
+	| albums |
+	albums := SpBoxLayout newTopToBottom
+		          spacing: 4;
+		          add: summaryLabel expand: false;
+		          add: editorCheckBox expand: false;
+		          add: albumList;
+		          yourself.
+	^ SpPanedLayout newLeftToRight
+		  positionOfSlider: (aBoolean
+				   ifTrue: [ 30 percent ]
+				   ifFalse: [ 40 percent ]);
+		  add: (SpBoxLayout newTopToBottom
+				   spacing: 4;
+				   add: seriesFilter expand: false;
+				   add: seriesTable;
+				   yourself);
+		  add: (aBoolean
+				   ifTrue: [
+						   SpPanedLayout newLeftToRight
+							   positionOfSlider: 45 percent;
+							   add: albums;
+							   add: (SpBoxLayout newTopToBottom
+									    spacing: 4;
+									    add: editor;
+									    add: saveButton expand: false;
+									    yourself);
+							   yourself ]
+				   ifFalse: [ albums ]);
+		  yourself
 ]
 
 { #category : 'updating' }
@@ -196,6 +305,28 @@ CBSeriesPresenter >> refreshSeries [
 ]
 
 { #category : 'accessing' }
+CBSeriesPresenter >> saveButton [
+
+	^ saveButton
+]
+
+{ #category : 'editor' }
+CBSeriesPresenter >> saveEditedAlbum [
+	"Save the album shown in the editor, then select it again. Answer whether it was saved"
+
+	editor isNew ifTrue: [ ^ false ].
+	editor save ifFalse: [ ^ false ].
+	self selectAlbum: editor album.
+	^ true
+]
+
+{ #category : 'accessing' }
+CBSeriesPresenter >> selectAlbum: anAlbum [
+
+	albumList items detect: [ :each | each hasAlbum: anAlbum ] ifFound: [ :line | albumList selectItem: line ]
+]
+
+{ #category : 'accessing' }
 CBSeriesPresenter >> selectSeries: aSeries [
 
 	seriesFilter text: ''.
@@ -208,4 +339,12 @@ CBSeriesPresenter >> selectSeries: aSeries [
 CBSeriesPresenter >> summaryText [
 
 	^ summaryLabel label
+]
+
+{ #category : 'editor' }
+CBSeriesPresenter >> updateEditorVisibility [
+	"Switch my layout, adding or removing the editor beside the albums.
+	The whole layout is replaced: adding a layout to a pane of an open window (`SpPanedLayout>>#replaceSecond:`) fails in Morphic"
+
+	self layout: (self layoutShowingEditor: self isShowingEditor)
 ]

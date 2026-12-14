@@ -12,19 +12,55 @@ Class {
 { #category : 'tests' }
 CBAuthorTest >> testDefaultNameIsEmpty [
 
-	self assert: CBAuthor new name isEmpty
+	self assertEmpty: CBAuthor new name.
+	self assertEmpty: CBAuthor new lastName.
+	self assertEmpty: CBAuthor new firstName
 ]
 
 { #category : 'tests' }
-CBAuthorTest >> testNamed [
+CBAuthorTest >> testDisplayString [
 
-	self assert: (CBAuthor named: 'Franquin') name equals: 'Franquin'
+	self assert: (CBAuthor named: 'Goscinny, René') displayString equals: 'Goscinny, René'
+]
+
+{ #category : 'tests' }
+CBAuthorTest >> testLastNameFirstName [
+
+	| author |
+	author := CBAuthor lastName: 'Goscinny' firstName: 'René'.
+	self assert: author name equals: 'Goscinny, René'.
+	self assert: (CBAuthor lastName: 'Franquin' firstName: '') name equals: 'Franquin'
+]
+
+{ #category : 'tests' }
+CBAuthorTest >> testNameOf [
+
+	self assert: (CBAuthor nameOfLastName: ' Goscinny ' firstName: ' René ') equals: 'Goscinny, René'.
+	self assert: (CBAuthor nameOfLastName: 'Franquin' firstName: '  ') equals: 'Franquin'
+]
+
+{ #category : 'tests' }
+CBAuthorTest >> testNamedLastCommaFirst [
+
+	| author |
+	author := CBAuthor named: 'Abouet ,  Marguerite'.
+	self assert: author lastName equals: 'Abouet'.
+	self assert: author firstName equals: 'Marguerite'.
+	self assert: author name equals: 'Abouet, Marguerite'
+]
+
+{ #category : 'tests' }
+CBAuthorTest >> testNamedWithoutFirstName [
+
+	| author |
+	author := CBAuthor named: ' Van Hamme '.
+	self assert: author lastName equals: 'Van Hamme'.
+	self assertEmpty: author firstName.
+	self assert: author name equals: 'Van Hamme'
 ]
 
 { #category : 'tests' }
 CBAuthorTest >> testPrintOn [
 
-	self 
-		assert: (CBAuthor named: 'Franquin') printString 
-		equals: 'a CBAuthor (Franquin)'
+	self assert: (CBAuthor named: 'Goscinny, René') printString equals: 'a CBAuthor (Goscinny, René)'
 ]

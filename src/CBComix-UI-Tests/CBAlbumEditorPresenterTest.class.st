@@ -9,6 +9,85 @@ Class {
 	#tag : 'Tests'
 }
 
+{ #category : 'tests - authors' }
+CBAlbumEditorPresenterTest >> testAddingAKnownNameAddsTheRegisteredAuthor [
+
+	| editor |
+	editor := app newAlbumEditor.
+	editor authorField text: ' goscinny '.
+	editor addPendingAuthor.
+	self assert: editor authors asArray equals: { (library authorNamed: 'Goscinny') }
+]
+
+{ #category : 'tests - authors' }
+CBAlbumEditorPresenterTest >> testAddingANewNameRegistersItOnlyOnSave [
+
+	| editor |
+	editor := app newAlbumEditor.
+	editor seriesField text: 'Astérix'.
+	editor authorField text: 'Abouet ,Marguerite'.
+	editor addPendingAuthor.
+	self assert: editor authorNames equals: #( 'Abouet, Marguerite' ).
+	self deny: (library hasAuthorNamed: 'Abouet, Marguerite').
+	self assert: editor save.
+	self assert: editor album authors first identicalTo: (library authorNamed: 'Abouet, Marguerite')
+]
+
+{ #category : 'tests - authors' }
+CBAlbumEditorPresenterTest >> testAddingTheSameAuthorTwiceKeepsOne [
+
+	| editor |
+	editor := app editorOn: asterix4.
+	editor authorField text: 'GOSCINNY'.
+	editor addPendingAuthor.
+	self assert: editor authorNames equals: #( 'Goscinny' 'Uderzo' )
+]
+
+{ #category : 'tests - authors' }
+CBAlbumEditorPresenterTest >> testAuthorListHoldsTheRegisteredAuthors [
+
+	| editor |
+	editor := app editorOn: asterix4.
+	self assert: editor authors first identicalTo: (library authorNamed: 'Goscinny').
+	self assert: editor authors second identicalTo: (library authorNamed: 'Uderzo')
+]
+
+{ #category : 'tests - authors' }
+CBAlbumEditorPresenterTest >> testAuthorMergedWhileEditingIsReplaced [
+
+	| editor goscinny |
+	goscinny := library authorNamed: 'Goscinny'.
+	editor := app editorOn: asterix4.
+	app renameAuthors: { (library authorNamed: 'Uderzo') } lastName: 'Goscinny' firstName: ''.
+	self assert: editor authors asArray equals: { goscinny }.
+	self assert: editor save.
+	self assert: asterix4 authors asArray equals: { goscinny }.
+	self deny: (library hasAuthorNamed: 'Uderzo')
+]
+
+{ #category : 'tests - authors' }
+CBAlbumEditorPresenterTest >> testAuthorRenamedWhileEditingShowsItsNewName [
+
+	| editor |
+	editor := app editorOn: asterix4.
+	app renameAuthors: { (library authorNamed: 'Uderzo') } lastName: 'Uderzo' firstName: 'Albert'.
+	self assert: editor authorNames equals: #( 'Goscinny' 'Uderzo, Albert' )
+]
+
+{ #category : 'tests - authors' }
+CBAlbumEditorPresenterTest >> testAuthorToFixIsTheSelectedRegisteredAuthor [
+
+	| editor |
+	editor := app editorOn: asterix4.
+	self assert: editor authorToFix isNil.
+	editor authorList selectItem: (library authorNamed: 'Uderzo').
+	self assert: editor authorToFix identicalTo: (library authorNamed: 'Uderzo').
+	editor authorField text: 'Nobody'.
+	editor addPendingAuthor.
+	editor authorList selectItem: editor authors last.
+	self assert: editor authorToFix isNil
+]
+
 { #category : 'tests' }
 CBAlbumEditorPresenterTest >> testAuthorsAddAndRemove [
 
@@ -125,6 +204,18 @@ CBAlbumEditorPresenterTest >> testSaveEditMovesSeries [
 	self assert: gaston1 year equals: 1957.
 	self deny: (gaston albums includes: gaston1).
 	self assert: app messages isEmpty
+]
+
+{ #category : 'tests - authors' }
+CBAlbumEditorPresenterTest >> testSaveKeepsTheAuthorObjects [
+
+	| editor goscinny |
+	goscinny := library authorNamed: 'Goscinny'.
+	editor := app editorOn: asterix4.
+	editor titleField text: 'Astérix gladiateur !'.
+	self assert: editor save.
+	self assert: asterix4 authors first identicalTo: goscinny.
+	self assert: library allAuthors size equals: 3
 ]
 
 { #category : 'tests' }

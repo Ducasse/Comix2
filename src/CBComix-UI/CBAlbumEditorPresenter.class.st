@@ -1,7 +1,7 @@
 "
 I am the modal album editor, used both to enter new albums (entry mode) and to edit an existing one.
 
-My fields complete series, publisher and author names from the registries of the library, ignoring case and accents. Save asks before creating a series, publisher or author that does not exist yet, and requires a series. In entry mode, ""Save & next"" saves and prepares the next album of the same run: it keeps series, publisher, authors and original, increments the number and clears the rest.
+My fields complete series, publisher and author names from the registries of the library, ignoring case and accents. My author list holds `CBAuthor`s: a typed name becomes the registered author of that name, or a new author registered only on save. Fix… opens `CBAuthorsPresenter` on the selected author, to fix its name in all its albums. Save asks before creating a series, publisher or author that does not exist yet, and requires a series. In entry mode, ""Save & next"" saves and prepares the next album of the same run: it keeps series, publisher, authors and original, increments the number and clears the rest.
 
 ## Examples
 
@@ -21,6 +21,8 @@ CBAlbumEditorPresenter exampleNewAlbum
 `CBComixApplication>>newAlbumEditor` (entry mode, `beNewAlbum`) and `CBComixApplication>>editorOn:` (`edit:`) create me; `openNewAlbumEditor` and `openEditorOn:` open me as a modal dialog. They are reached from the lookup window (New album button, double click), the series window (double click) and the world menu. An editor is used for one dialog.
 
 ## Implementation Notes
+
+- I subscribe to `CBLibraryChanged`: when an author I list was merged into another one meanwhile, `refreshAuthors` replaces it by `CBAuthor>>current`, so that saving never brings the merged author back.
 
 - An author typed in the author field but not added yet is added when saving (`addPendingAuthor`).
 - `integerFrom:` keeps only the digits of a number field: text without digits means 0, unknown.
@@ -42,7 +44,8 @@ Class {
 		'authorList',
 		'addAuthorButton',
 		'removeAuthorButton',
-		'entryLabel'
+		'entryLabel',
+		'fixAuthorButton'
 	],
 	#category : 'CBComix-UI-Presenters',
 	#package : 'CBComix-UI',
@@ -98,12 +101,13 @@ CBAlbumEditorPresenter class >> integerFrom: aString [
 
 { #category : 'authors' }
 CBAlbumEditorPresenter >> addPendingAuthor [
-	"Move the name typed in the author field to the author list."
+	"Move the name typed in the author field to the author list, as an author"
 
-	| name |
-	name := authorField text asString trimBoth.
-	name ifEmpty: [ ^ self ].
-	(self authorNames includes: name) ifFalse: [ authorList items: (self authorNames copyWith: name) ].
+	| author |
+	authorField text asString trimBoth ifEmpty: [ ^ self ].
+	author := self authorFor: authorField text asString.
+	(self authors anySatisfy: [ :each | (CBLibrary normalize: each name) = (CBLibrary normalize: author name) ]) ifFalse: [
+		authorList items: (self authors copyWith: author) ].
 	authorField text: ''
 ]
 
@@ -127,13 +131,22 @@ CBAlbumEditorPresenter >> applyTo: anAlbum [
 		notes: notesText text asString;
 		series: (self library seriesNamed: seriesField text asString);
 		publisher: (publisherName ifEmpty: [ self library unknownPublisher ] ifNotEmpty: [ self library publisherNamed: publisherName ]);
-		authors: (self authorNames collect: [ :each | self library authorNamed: each ])
+		authors: (self authors collect: [ :each | self library authorNamed: each current name ])
 ]
 
 { #category : 'accessing - presenters' }
 CBAlbumEditorPresenter >> authorField [
 
 	^ authorField
+]
+
+{ #category : 'authors' }
+CBAlbumEditorPresenter >> authorFor: aString [
+	"Answer the registered author named aString, or a new author not registered yet"
+
+	^ (self library hasAuthorNamed: aString)
+		  ifTrue: [ self library authorNamed: aString ]
+		  ifFalse: [ CBAuthor named: aString ]
 ]
 
 { #category : 'accessing - presenters' }
@@ -144,6 +157,23 @@ CBAlbumEditorPresenter >> authorList [
 
 { #category : 'authors' }
 CBAlbumEditorPresenter >> authorNames [
+
+	^ self authors collect: [ :each | each name ]
+]
+
+{ #category : 'authors' }
+CBAlbumEditorPresenter >> authorToFix [
+	"Answer the selected author when it is registered in the library, nil otherwise"
+
+	| author |
+	author := authorList selectedItem ifNil: [ ^ nil ].
+	((self library hasAuthorNamed: author name) and: [ (self library authorNamed: author name) == author ]) ifTrue: [ ^ author ].
+	^ nil
+]
+
+{ #category : 'authors' }
+CBAlbumEditorPresenter >> authors [
+	"Answer the authors of the edited album: registered authors, and new ones registered on save"
 
 	^ authorList items asArray
 ]
@@ -183,7 +213,9 @@ CBAlbumEditorPresenter >> connectPresenters [
 
 	addAuthorButton action: [ self addPendingAuthor ].
 	authorField whenSubmitDo: [ :text | self addPendingAuthor ].
-	removeAuthorButton action: [ authorList selectedItems do: [ :each | self removeAuthorNamed: each ] ]
+	removeAuthorButton action: [ authorList items: (self authors copyWithoutAll: authorList selectedItems) ].
+	fixAuthorButton action: [ self fixAuthor ].
+	self application whenLibraryChangedDo: [ self refreshAuthors ] for: self
 ]
 
 { #category : 'layout' }
@@ -201,6 +233,7 @@ CBAlbumEditorPresenter >> defaultLayout [
 						    add: authorField;
 						    add: addAuthorButton expand: false;
 						    add: removeAuthorButton expand: false;
+						    add: fixAuthorButton expand: false;
 						    yourself))
 		  expand: false;
 		  add: (self row: '' with: authorList) height: 80;
@@ -217,6 +250,38 @@ CBAlbumEditorPresenter >> edit: anAlbum [
 	isNew := false.
 	self loadFrom: anAlbum.
 	self updateEntryLabel
+]
+
+{ #category : 'authors' }
+CBAlbumEditorPresenter >> fixAuthor [
+	"Open the authors tool on the selected author, or on all the authors, as a dialog above me"
+
+	| tool |
+	tool := CBAuthorsPresenter newApplication: self application.
+	self authorToFix ifNotNil: [ :author | tool selectAuthor: author ].
+	tool openModal
+]
+
+{ #category : 'initialization' }
+CBAlbumEditorPresenter >> initializeAuthorPresenters [
+
+	authorField := self newTextInput
+		               placeholder: 'Last, First';
+		               entryCompletion: (self completionOn: [ self library allAuthors ]);
+		               yourself.
+	authorList := self newList
+		              display: [ :author | author name ];
+		              yourself.
+	addAuthorButton := self newButton
+		                   label: 'Add';
+		                   yourself.
+	removeAuthorButton := self newButton
+		                      label: 'Remove';
+		                      yourself.
+	fixAuthorButton := self newButton
+		                   label: 'Fix…';
+		                   help: 'Open the authors tool on the selected author, to fix its name in all its albums';
+		                   yourself
 ]
 
 { #category : 'initialization' }
@@ -248,16 +313,7 @@ CBAlbumEditorPresenter >> initializePresenters [
 		                  placeholder: 'unknown';
 		                  entryCompletion: (self completionOn: [ self library allPublishers ]);
 		                  yourself.
-	authorField := self newTextInput
-		               entryCompletion: (self completionOn: [ self library allAuthors ]);
-		               yourself.
-	authorList := self newList.
-	addAuthorButton := self newButton
-		                   label: 'Add';
-		                   yourself.
-	removeAuthorButton := self newButton
-		                      label: 'Remove';
-		                      yourself.
+	self initializeAuthorPresenters.
 	entryLabel := self newLabel
 ]
 
@@ -269,7 +325,8 @@ CBAlbumEditorPresenter >> initializeWindow: aWindowPresenter [
 		title: (isNew
 				 ifTrue: [ 'New album' ]
 				 ifFalse: [ 'Edit album' ]);
-		initialExtent: 550 @ 500
+		initialExtent: 600 @ 500;
+		whenClosedDo: [ self application unsubscribe: self ]
 ]
 
 { #category : 'testing' }
@@ -298,7 +355,7 @@ CBAlbumEditorPresenter >> loadFrom: anAlbum [
 			 ifFalse: [ anAlbum series name ]).
 	publisherField text: anAlbum publisher name.
 	authorField text: ''.
-	authorList items: (anAlbum authors collect: [ :each | each name ]) asOrderedCollection
+	authorList items: anAlbum authors asOrderedCollection
 ]
 
 { #category : 'saving' }
@@ -308,11 +365,12 @@ CBAlbumEditorPresenter >> newNames [
 	| names seriesName publisherName |
 	names := OrderedCollection new.
 	seriesName := seriesField text asString trimBoth.
-	(self library hasSeriesNamed: seriesName) ifFalse: [ names add: 'series ''' , seriesName , '''' ].
+	(self library hasSeriesNamed: seriesName) ifFalse: [ names add: ('series ''{1}''' format: { seriesName }) ].
 	publisherName := publisherField text asString trimBoth.
-	(publisherName notEmpty and: [ (self library hasPublisherNamed: publisherName) not ]) ifTrue: [
-		names add: 'publisher ''' , publisherName , '''' ].
-	self authorNames do: [ :each | (self library hasAuthorNamed: each) ifFalse: [ names add: 'author ''' , each , '''' ] ].
+	(publisherName isNotEmpty and: [ (self library hasPublisherNamed: publisherName) not ]) ifTrue: [
+		names add: ('publisher ''{1}''' format: { publisherName }) ].
+	self authors do: [ :each |
+		(self library hasAuthorNamed: each name) ifFalse: [ names add: ('author ''{1}''' format: { each name }) ] ].
 	^ names asArray
 ]
 
@@ -341,9 +399,16 @@ CBAlbumEditorPresenter >> publisherField [
 ]
 
 { #category : 'authors' }
+CBAlbumEditorPresenter >> refreshAuthors [
+	"Replace the authors merged into others since they were listed, and show the new names"
+
+	authorList items: (self authors collect: [ :each | each current ] as: OrderedCollection) removeDuplicates
+]
+
+{ #category : 'authors' }
 CBAlbumEditorPresenter >> removeAuthorNamed: aString [
 
-	authorList items: (self authorNames copyWithout: aString)
+	authorList items: (self authors reject: [ :each | each name = aString ])
 ]
 
 { #category : 'layout' }

@@ -85,6 +85,13 @@ CBSeriesLine class >> rangeText: anInterval [
 ]
 
 { #category : 'testing' }
+CBSeriesLine >> hasAlbum: anAlbum [
+	"Answer whether I show anAlbum. A placeholder shows no album"
+
+	^ isPlaceholder not and: [ album == anAlbum ]
+]
+
+{ #category : 'testing' }
 CBSeriesLine >> isPlaceholder [
 
 	^ isPlaceholder

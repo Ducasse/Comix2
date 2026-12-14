@@ -14,7 +14,11 @@ CBLookupPresenterTest >> testNumberAndAuthorsText [
 
 	self assert: (CBLookupPresenter numberText: 0) equals: ''.
 	self assert: (CBLookupPresenter numberText: 12) equals: '12'.
-	self assert: (CBLookupPresenter authorsText: asterix1) equals: 'Goscinny, Uderzo'
+	self assert: (CBLookupPresenter authorsText: asterix1) equals: 'Goscinny; Uderzo'.
+	asterix1 authors: {
+			(library authorNamed: 'Goscinny, René').
+			(library authorNamed: 'Uderzo, Albert') }.
+	self assert: (CBLookupPresenter authorsText: asterix1) equals: 'Goscinny, René; Uderzo, Albert'
 ]
 
 { #category : 'tests' }

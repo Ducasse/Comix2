@@ -12,6 +12,7 @@ CBLibrary exampleSample
 ## Design Rationale
 
 - Series, authors and publishers are shared through registries keyed by a normalized name (`CBLibrary class>>normalize:`: trimmed, lowercase), so that two albums of the same series point to the very same `CBSeries`. Accents are kept in the key on purpose: 'Asterix' and 'Astérix' are different registry entries; accent folding (`searchNormalize:`) is used for searching only.
+- Authors are identified by last and first name (`CBAuthor`). `renameAuthor:lastName:firstName:` fixes a name in all the albums of an author, merging it into the author that already has that name (`mergeAuthor:into:`); `suspectedDuplicateAuthors` finds the authors that are probably the same person, for `CBAuthorsPresenter`.
 - The wanted list shares nothing with the owned collection: a wanted album is plain text until `acquire:` turns it into a `CBAlbum` registered in the owned collection.
 - Projections are derived data: `rebuildProjections` recomputes one per tag from the owned collection, and STON persistence skips them (`stonAllInstVarNames`).
 
@@ -81,6 +82,22 @@ CBLibrary class >> accentFoldings [
 		  at: $œ put: 'oe';
 		  at: $æ put: 'ae';
 		  yourself
+]
+
+{ #category : 'normalizing' }
+CBLibrary class >> authorKeyOf: aString [
+	"Answer the registry key of the author named aString, written 'Last, First' or 'Last'"
+
+	^ self normalize: (CBAuthor named: aString) name
+]
+
+{ #category : 'normalizing' }
+CBLibrary class >> commonPrefixSizeOf: aString and: otherString [
+
+	| size |
+	size := 0.
+	[ size < aString size and: [ (aString at: size + 1) = (otherString at: size + 1) ] ] whileTrue: [ size := size + 1 ].
+	^ size
 ]
 
 { #category : 'accessing' }
@@ -160,6 +177,26 @@ CBLibrary class >> instanceSample [
 ]
 
 { #category : 'normalizing' }
+CBLibrary class >> is: aString oneEditFrom: otherString [
+	"Answer whether aString and otherString differ by exactly one inserted, deleted or replaced character"
+
+	| short long prefix |
+	aString size <= otherString size
+		ifTrue: [
+				short := aString.
+				long := otherString ]
+		ifFalse: [
+				short := otherString.
+				long := aString ].
+	long size - short size > 1 ifTrue: [ ^ false ].
+	prefix := self commonPrefixSizeOf: short and: long.
+	prefix = long size ifTrue: [ ^ false ].
+	^ short size = long size
+		  ifTrue: [ (short allButFirst: prefix + 1) = (long allButFirst: prefix + 1) ]
+		  ifFalse: [ (short allButFirst: prefix) = (long allButFirst: prefix + 1) ]
+]
+
+{ #category : 'normalizing' }
 CBLibrary class >> normalize: aString [
 
 	^ aString trimBoth asLowercase
@@ -226,6 +263,12 @@ CBLibrary >> addWanted: aWantedAlbum [
 	^ wanted add: aWantedAlbum
 ]
 
+{ #category : 'authors' }
+CBLibrary >> albumsOfAuthor: anAuthor [
+
+	^ owned select: [ :each | each authors includes: anAuthor ]
+]
+
 { #category : 'registries' }
 CBLibrary >> allAuthors [
 
@@ -252,10 +295,27 @@ CBLibrary >> allTags [
 			  result ]
 ]
 
+{ #category : 'authors' }
+CBLibrary >> authorAlbumCounts [
+	"Answer, for each author of an album, how many albums it has, in one pass over the albums"
+
+	| counts |
+	counts := IdentityDictionary new.
+	owned do: [ :album | album authors do: [ :each | counts at: each put: (counts at: each ifAbsent: [ 0 ]) + 1 ] ].
+	^ counts
+]
+
+{ #category : 'registries' }
+CBLibrary >> authorLastName: aLastName firstName: aFirstName [
+
+	^ self authorNamed: (CBAuthor nameOfLastName: aLastName firstName: aFirstName)
+]
+
 { #category : 'registries' }
 CBLibrary >> authorNamed: aString [
+	"Answer the author named aString ('Last, First' or 'Last'), registering it the first time"
 
-	^ authors at: (self class normalize: aString) ifAbsentPut: [ CBAuthor named: aString trimBoth ]
+	^ authors at: (self class authorKeyOf: aString) ifAbsentPut: [ CBAuthor named: aString ]
 ]
 
 { #category : 'persistence' }
@@ -271,10 +331,25 @@ CBLibrary >> exportXMLTo: aFileReference [
 	(CBXMLExporter on: self) writeTo: aFileReference
 ]
 
+{ #category : 'private' }
+CBLibrary >> groupsOfSimilarAuthors [
+	"Answer the authors grouped by similarity: two similar authors are in the same group, also through other authors"
+
+	| all groupOf |
+	all := self allAuthors asArray.
+	groupOf := IdentityDictionary new.
+	all do: [ :each | groupOf at: each put: (OrderedCollection with: each) ].
+	1 to: all size do: [ :i |
+			i + 1 to: all size do: [ :j |
+					((groupOf at: (all at: i)) ~~ (groupOf at: (all at: j)) and: [ self isAuthor: (all at: i) similarTo: (all at: j) ]) ifTrue: [
+						self join: (groupOf at: (all at: j)) into: (groupOf at: (all at: i)) in: groupOf ] ] ].
+	^ groupOf values asIdentitySet asArray
+]
+
 { #category : 'registries' }
 CBLibrary >> hasAuthorNamed: aString [
 
-	^ authors includesKey: (self class normalize: aString)
+	^ authors includesKey: (self class authorKeyOf: aString)
 ]
 
 { #category : 'registries' }
@@ -299,6 +374,47 @@ CBLibrary >> initialize [
 	owned := CBBookCollection named: 'owned'.
 	wanted := CBWantedList new.
 	projections := Dictionary new
+]
+
+{ #category : 'private' }
+CBLibrary >> isAuthor: anAuthor similarTo: otherAuthor [
+	"Answer whether two authors are probably the same person: same name but for case and accents; compatible first names (equal or one missing) and last names equal or one letter apart; or the same last name and first names one letter apart"
+
+	| last otherLast first otherFirst |
+	(self class searchNormalize: anAuthor name) = (self class searchNormalize: otherAuthor name) ifTrue: [ ^ true ].
+	last := self class searchNormalize: anAuthor lastName.
+	otherLast := self class searchNormalize: otherAuthor lastName.
+	first := self class searchNormalize: anAuthor firstName.
+	otherFirst := self class searchNormalize: otherAuthor firstName.
+	((first = otherFirst or: [ first isEmpty or: [ otherFirst isEmpty ] ]) and: [
+		 last = otherLast or: [ self isName: last oneLetterFrom: otherLast ] ]) ifTrue: [ ^ true ].
+	^ last = otherLast and: [ self isName: first oneLetterFrom: otherFirst ]
+]
+
+{ #category : 'private' }
+CBLibrary >> isName: aString oneLetterFrom: otherString [
+	"Answer whether aString and otherString, of at least 5 letters, are one letter apart"
+
+	^ (aString size min: otherString size) >= 5 and: [ self class is: aString oneEditFrom: otherString ]
+]
+
+{ #category : 'private' }
+CBLibrary >> join: aGroup into: otherGroup in: aGroupDictionary [
+
+	aGroup do: [ :each |
+			otherGroup add: each.
+			aGroupDictionary at: each put: otherGroup ]
+]
+
+{ #category : 'authors' }
+CBLibrary >> mergeAuthor: anAuthor into: otherAuthor [
+	"Replace anAuthor by otherAuthor in all the albums, then forget anAuthor, which remembers otherAuthor for those still holding it"
+
+	anAuthor == otherAuthor ifTrue: [ ^ otherAuthor ].
+	owned do: [ :each | each replaceAuthor: anAuthor with: otherAuthor ].
+	self unregisterAuthor: anAuthor.
+	anAuthor mergedInto: otherAuthor.
+	^ otherAuthor
 ]
 
 { #category : 'owned' }
@@ -351,16 +467,64 @@ CBLibrary >> removeAlbum: anAlbum [
 	anAlbum series removeAlbum: anAlbum
 ]
 
+{ #category : 'authors' }
+CBLibrary >> removeUnusedAuthors [
+	"Forget the authors of no album"
+
+	self unusedAuthors do: [ :each | self unregisterAuthor: each ]
+]
+
+{ #category : 'authors' }
+CBLibrary >> renameAuthor: anAuthor lastName: aLastName firstName: aFirstName [
+	"Give anAuthor these names, fixing all its albums at once. When another author already has them, merge anAuthor into it. Answer the author that remains"
+
+	| key existing |
+	key := self class authorKeyOf: (CBAuthor nameOfLastName: aLastName firstName: aFirstName).
+	existing := authors at: key ifAbsent: [ nil ].
+	(existing isNotNil and: [ existing ~~ anAuthor ]) ifTrue: [
+			self mergeAuthor: anAuthor into: existing.
+			^ existing ].
+	self unregisterAuthor: anAuthor.
+	anAuthor setLastName: aLastName firstName: aFirstName.
+	authors at: key put: anAuthor.
+	^ anAuthor
+]
+
 { #category : 'registries' }
 CBLibrary >> seriesNamed: aString [
 
 	^ series at: (self class normalize: aString) ifAbsentPut: [ CBSeries named: aString trimBoth ]
 ]
 
+{ #category : 'authors' }
+CBLibrary >> suspectedDuplicateAuthors [
+	"Answer groups of authors that are probably the same person: same name but for case and accents, same last name with one first name missing, or names one letter apart. Each group is sorted by name"
+
+	^ (self groupsOfSimilarAuthors
+		   select: [ :each | each size > 1 ]
+		   thenCollect: [ :each | each asArray sorted: [ :author | author name ] ascending ]) asArray sorted:
+		  [ :each | each first name ] ascending
+]
+
 { #category : 'registries' }
 CBLibrary >> unknownPublisher [
 
 	^ self publisherNamed: ''
+]
+
+{ #category : 'private' }
+CBLibrary >> unregisterAuthor: anAuthor [
+
+	(authors at: (self class normalize: anAuthor name) ifAbsent: [ nil ]) == anAuthor ifTrue: [
+		authors removeKey: (self class normalize: anAuthor name) ]
+]
+
+{ #category : 'authors' }
+CBLibrary >> unusedAuthors [
+
+	| counts |
+	counts := self authorAlbumCounts.
+	^ self allAuthors reject: [ :each | counts includesKey: each ]
 ]
 
 { #category : 'albums' }
