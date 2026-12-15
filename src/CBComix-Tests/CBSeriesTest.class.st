@@ -93,6 +93,22 @@ CBSeriesTest >> testMissingRanges [
 ]
 
 { #category : 'tests' }
+CBSeriesTest >> testNextNumberFollowsTheLargestNumber [
+
+	| aSeries |
+	aSeries := CBSeries new name: 'Astérix'.
+	self assert: aSeries nextNumber equals: 1.
+	aSeries addAlbum: (CBAlbum new
+			 number: 4;
+			 yourself).
+	aSeries addAlbum: (CBAlbum new
+			 number: 1;
+			 yourself).
+	aSeries addAlbum: CBAlbum new.
+	self assert: aSeries nextNumber equals: 5
+]
+
+{ #category : 'tests' }
 CBSeriesTest >> testRemoveAlbum [
 
 	| album |

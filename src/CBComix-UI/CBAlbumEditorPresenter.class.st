@@ -45,7 +45,8 @@ Class {
 		'addAuthorButton',
 		'removeAuthorButton',
 		'entryLabel',
-		'fixAuthorButton'
+		'fixAuthorButton',
+		'lastCreatedAlbum'
 	],
 	#category : 'CBComix-UI-Presenters',
 	#package : 'CBComix-UI',
@@ -336,6 +337,13 @@ CBAlbumEditorPresenter >> isNew [
 ]
 
 { #category : 'accessing' }
+CBAlbumEditorPresenter >> lastCreatedAlbum [
+	"Answer the last album I created, nil when I created none"
+
+	^ lastCreatedAlbum
+]
+
+{ #category : 'accessing' }
 CBAlbumEditorPresenter >> library [
 
 	^ self application library
@@ -434,7 +442,9 @@ CBAlbumEditorPresenter >> save [
 			^ false ].
 	self confirmNewNames ifFalse: [ ^ false ].
 	isNew
-		ifTrue: [ album := self application createAlbumFrom: self ]
+		ifTrue: [
+				album := self application createAlbumFrom: self.
+				lastCreatedAlbum := album ]
 		ifFalse: [ self application saveAlbum: album from: self ].
 	^ true
 ]

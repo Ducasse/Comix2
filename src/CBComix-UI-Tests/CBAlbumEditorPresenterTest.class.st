@@ -145,6 +145,24 @@ CBAlbumEditorPresenterTest >> testIntegerFrom [
 ]
 
 { #category : 'tests' }
+CBAlbumEditorPresenterTest >> testLastCreatedAlbumIsKeptAfterSaveAndNext [
+
+	| editor first |
+	editor := app newAlbumEditor.
+	self assert: editor lastCreatedAlbum isNil.
+	editor seriesField text: 'Astérix'.
+	editor numberField text: '2'.
+	editor titleField text: 'La Serpe d''or'.
+	self assert: editor saveAndNext.
+	first := library owned albums detect: [ :each | each title = 'La Serpe d''or' ].
+	self assert: editor lastCreatedAlbum identicalTo: first.
+	editor titleField text: 'Astérix et les Goths'.
+	self assert: editor save.
+	self assert: editor lastCreatedAlbum identicalTo: editor album.
+	self deny: editor lastCreatedAlbum identicalTo: first
+]
+
+{ #category : 'tests' }
 CBAlbumEditorPresenterTest >> testNewNamesNeedConfirmation [
 
 	| editor |

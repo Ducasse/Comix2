@@ -154,6 +154,13 @@ CBSeries >> name: aString [
 	name := aString
 ]
 
+{ #category : 'accessing' }
+CBSeries >> nextNumber [
+	"Answer the number following the largest number of my albums, 1 when none is numbered"
+
+	^ (self albums select: [ :each | each hasNumber ]) inject: 1 into: [ :next :each | next max: each number + 1 ]
+]
+
 { #category : 'printing' }
 CBSeries >> printOn: aStream [
 

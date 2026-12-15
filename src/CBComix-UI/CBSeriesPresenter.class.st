@@ -1,7 +1,7 @@
 "
 I am the series window, used to check the gaps of a series: a filterable list of the series and, for the selected series, its owned albums with the missing numbers.
 
-The album list (`CBSeriesLine`) shows the owned albums by number, greyed lines for the missing ranges in between, then the unnumbered albums under a heading. A summary line lists the missing numbers. Double clicking an album opens the editor in a dialog. Ticking ""Complete series"" marks the selected series as finished (no album is missing after the last one) and saves the library. ""Edit beside"" shows a `CBAlbumEditorPresenter` beside the albums, filled with the selected album, with a Save button.
+The album list (`CBSeriesLine`) shows the owned albums by number, greyed lines for the missing ranges in between, then the unnumbered albums under a heading. A summary line lists the missing numbers. Double clicking an album opens the editor in a dialog. Ticking The ""New album in this series"" item of the menus of the series and of the albums adds a new album to the selected series at once, numbered after its last album and sharing the authors, publisher and original state of the selected album (or of the last album); the list shows it and the editor opens on it, for its title. The ""Clone album"" menu item of an album adds a copy of it at once (another edition for example) and edits the copy; ""Remove album"" removes it after confirmation. The ""Remove series"" menu item of a series removes it with all its albums, after confirmation. ""Complete series"" marks the selected series as finished (no album is missing after the last one) and saves the library. ""Edit beside"" shows a `CBAlbumEditorPresenter` beside the albums, filled with the selected album, with a Save button.
 
 ## Examples
 
@@ -104,6 +104,40 @@ CBSeriesPresenter >> albumList [
 	^ albumList
 ]
 
+{ #category : 'menus' }
+CBSeriesPresenter >> albumMenu [
+	"Answer the menu of the album list: a new album of the series, like the clicked album (like the last album on a missing number line); a clone of the clicked album, and its removal"
+
+	| menu |
+	menu := self newMenu.
+	menu addGroup: [ :group |
+			seriesTable selectedItem ifNotNil: [
+					group addItem: [ :item |
+							item
+								name: 'New album in this series';
+								action: [ self newAlbumInSelectedSeries ] ] ].
+			self hasSelectedAlbum ifTrue: [
+					group addItem: [ :item |
+							item
+								name: 'Clone album';
+								help: 'A new album with the same values, for example another edition';
+								action: [ self cloneSelectedAlbum ] ].
+					group addItem: [ :item |
+							item
+								name: 'Remove album';
+								help: 'Remove this album from the library, after confirmation';
+								action: [ self removeSelectedAlbum ] ] ] ].
+	^ menu
+]
+
+{ #category : 'actions' }
+CBSeriesPresenter >> cloneSelectedAlbum [
+	"Add a copy of the selected album and edit it; a missing number line has none"
+
+	albumList selectedItem ifNil: [ ^ self ].
+	albumList selectedItem withAlbumDo: [ :album | self editAddedAlbum: (self application cloneAlbum: album) ]
+]
+
 { #category : 'accessing' }
 CBSeriesPresenter >> completeCheckBox [
 
@@ -143,6 +177,17 @@ CBSeriesPresenter >> displayedSeries [
 	^ seriesTable items
 ]
 
+{ #category : 'actions' }
+CBSeriesPresenter >> editAddedAlbum: anAlbum [
+	"Select anAlbum, just added and listed by the refresh, and show it in the editor.
+	The editor is filled before being shown: setting a completion field just added to an open window fails in Morphic"
+
+	self selectSeries: anAlbum series.
+	self selectAlbum: anAlbum.
+	editor edit: anAlbum.
+	self showEditor
+]
+
 { #category : 'editor' }
 CBSeriesPresenter >> editSelectedLine [
 	"Fill the editor with the album of the selected line; a placeholder line changes nothing"
@@ -172,6 +217,12 @@ CBSeriesPresenter >> filterSeries: aString [
 	self refreshSeries
 ]
 
+{ #category : 'testing' }
+CBSeriesPresenter >> hasSelectedAlbum [
+
+	^ albumList selectedItem isNotNil and: [ albumList selectedItem isPlaceholder not ]
+]
+
 { #category : 'initialization' }
 CBSeriesPresenter >> initializeAlbumList [
 
@@ -181,7 +232,8 @@ CBSeriesPresenter >> initializeAlbumList [
 		displayColor: [ :line |
 				line isPlaceholder
 					ifTrue: [ Color gray ]
-					ifFalse: [ self theme textColor ] ]
+					ifFalse: [ self theme textColor ] ];
+		contextMenu: [ self albumMenu ]
 ]
 
 { #category : 'initialization' }
@@ -230,7 +282,8 @@ CBSeriesPresenter >> initializeSeriesTable [
 							  ifTrue: [ '✓' ]
 							  ifFalse: [ '' ] ])
 				 width: 70;
-				 yourself)
+				 yourself);
+		contextMenu: [ self seriesMenu ]
 ]
 
 { #category : 'initialization' }
@@ -239,7 +292,7 @@ CBSeriesPresenter >> initializeWindow: aWindowPresenter [
 	super initializeWindow: aWindowPresenter.
 	aWindowPresenter
 		title: 'Comix — Series';
-		initialExtent: 900 @ 600;
+		initialExtent: 1150 @ 650;
 		whenClosedDo: [
 				self application unsubscribe: self.
 				self application unsubscribe: editor ]
@@ -249,6 +302,12 @@ CBSeriesPresenter >> initializeWindow: aWindowPresenter [
 CBSeriesPresenter >> isShowingEditor [
 
 	^ editorCheckBox state
+]
+
+{ #category : 'private' }
+CBSeriesPresenter >> lastAlbumOfSelectedSeries [
+
+	^ seriesTable selectedItem sortedAlbums ifEmpty: [ nil ] ifNotEmpty: [ :albums | albums last ]
 ]
 
 { #category : 'layout' }
@@ -261,8 +320,8 @@ CBSeriesPresenter >> layoutShowingEditor: aBoolean [
 		          add: summaryLabel expand: false;
 		          add: (SpBoxLayout newLeftToRight
 				           spacing: 8;
-				           add: completeCheckBox expand: false;
 				           add: editorCheckBox expand: false;
+				           add: completeCheckBox expand: false;
 				           yourself)
 		          expand: false;
 		          add: albumList;
@@ -295,6 +354,29 @@ CBSeriesPresenter >> layoutShowingEditor: aBoolean [
 CBSeriesPresenter >> markSelectedSeriesComplete: aBoolean [
 
 	seriesTable selectedItem ifNotNil: [ :series | self application series: series complete: aBoolean ]
+]
+
+{ #category : 'private' }
+CBSeriesPresenter >> modelAlbum [
+	"Answer the album a new album copies: the selected one, or the last album of the selected series"
+
+	albumList selectedItem ifNotNil: [ :line | line withAlbumDo: [ :album | ^ album ] ].
+	^ self lastAlbumOfSelectedSeries
+]
+
+{ #category : 'actions' }
+CBSeriesPresenter >> newAlbumInSelectedSeries [
+	"Show the editor on a new album of the selected series, like the selected album, or like the last album of the series when no album is selected"
+
+	self newAlbumLike: self modelAlbum
+]
+
+{ #category : 'actions' }
+CBSeriesPresenter >> newAlbumLike: anAlbum [
+	"Add a new album to the selected series, sharing the authors of anAlbum (nil for none), and edit it"
+
+	seriesTable selectedItem ifNil: [ ^ self ].
+	self editAddedAlbum: (self application addAlbumIn: seriesTable selectedItem like: anAlbum)
 ]
 
 { #category : 'actions' }
@@ -343,19 +425,40 @@ CBSeriesPresenter >> refreshSeries [
 	selected do: [ :each | (seriesTable items includes: each) ifTrue: [ seriesTable selectItem: each ] ]
 ]
 
+{ #category : 'actions' }
+CBSeriesPresenter >> removeSelectedAlbum [
+	"Remove the selected album after confirmation; a missing number line has none"
+
+	albumList selectedItem ifNil: [ ^ self ].
+	albumList selectedItem withAlbumDo: [ :album | self application removeAlbum: album ]
+]
+
+{ #category : 'actions' }
+CBSeriesPresenter >> removeSelectedSeries [
+	"Remove the selected series and its albums, after confirmation"
+
+	seriesTable selectedItem ifNotNil: [ :series | self application removeSeries: series ]
+]
+
 { #category : 'accessing' }
 CBSeriesPresenter >> saveButton [
 
 	^ saveButton
 ]
 
-{ #category : 'editor' }
+{ #category : 'actions' }
 CBSeriesPresenter >> saveEditedAlbum [
-	"Save the album shown in the editor, then select it again. Answer whether it was saved"
+	"Save the album shown in the editor, new or not, then select it again. Answer whether it was saved.
+	Saving refreshes me, which selects the first album of the series and edits it: the edited album is noted before"
 
-	editor isNew ifTrue: [ ^ false ].
+	| wasNew edited |
+	wasNew := editor isNew.
+	edited := editor album.
 	editor save ifFalse: [ ^ false ].
-	self selectAlbum: editor album.
+	wasNew ifTrue: [ edited := editor album ].
+	self selectSeries: edited series.
+	self selectAlbum: edited.
+	editor edit: edited.
 	^ true
 ]
 
@@ -379,6 +482,39 @@ CBSeriesPresenter >> selectSeries: aSeries [
 	seriesFilter text: ''.
 	self refreshSeries.
 	seriesTable selectItem: aSeries
+]
+
+{ #category : 'accessing' }
+CBSeriesPresenter >> selectedSeries [
+
+	^ seriesTable selectedItem
+]
+
+{ #category : 'menus' }
+CBSeriesPresenter >> seriesMenu [
+	"Answer the menu of the series table: a new album of the clicked series, like its last album, and the removal of the series"
+
+	| menu |
+	menu := self newMenu.
+	menu addGroup: [ :group |
+			seriesTable selectedItem ifNotNil: [
+					group addItem: [ :item |
+							item
+								name: 'New album in this series';
+								action: [ self newAlbumLike: self lastAlbumOfSelectedSeries ] ].
+					group addItem: [ :item |
+							item
+								name: 'Remove series';
+								help: 'Remove this series and all its albums, after confirmation';
+								action: [ self removeSelectedSeries ] ] ] ].
+	^ menu
+]
+
+{ #category : 'actions' }
+CBSeriesPresenter >> showEditor [
+
+	editorCheckBox state: true.
+	saveButton enable
 ]
 
 { #category : 'accessing' }

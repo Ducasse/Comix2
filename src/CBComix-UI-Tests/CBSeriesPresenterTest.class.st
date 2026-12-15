@@ -19,6 +19,20 @@ CBSeriesPresenterTest >> presentersIn: aLayout [
 				  ifFalse: [ self presentersIn: each ] ]
 ]
 
+{ #category : 'tests - new album' }
+CBSeriesPresenterTest >> testAlbumMenuCreatesAnAlbumLikeTheClickedOne [
+
+	| presenter item |
+	presenter := CBSeriesPresenter newApplication: app.
+	presenter selectSeries: asterix.
+	presenter selectAlbum: asterix4.
+	item := presenter albumMenu menuGroups first menuItems first.
+	self assert: item name equals: 'New album in this series'.
+	item performMenuActionWith: nil.
+	self assert: presenter editor album number equals: 10.
+	self assert: presenter editor album authors first identicalTo: asterix4 authors first
+]
+
 { #category : 'tests - complete' }
 CBSeriesPresenterTest >> testCheckingCompleteMarksTheSeries [
 
@@ -42,6 +56,27 @@ CBSeriesPresenterTest >> testCheckingShowsTheEditorBesideTheAlbums [
 	self assert: presenter isShowingEditor.
 	self assert: ((self presentersIn: presenter layout) includes: presenter editor).
 	self assert: ((self presentersIn: presenter layout) includes: presenter albumList)
+]
+
+{ #category : 'tests - new album' }
+CBSeriesPresenterTest >> testCloneMenuCopiesTheClickedAlbum [
+
+	| presenter item clone size |
+	size := asterix albums size.
+	presenter := CBSeriesPresenter newApplication: app.
+	presenter selectSeries: asterix.
+	presenter selectAlbum: asterix4.
+	item := presenter albumMenu menuGroups first menuItems detect: [ :each | each name = 'Clone album' ].
+	item performMenuActionWith: nil.
+	clone := presenter editor album.
+	self assert: asterix albums size equals: size + 1.
+	self deny: clone identicalTo: asterix4.
+	self assert: clone number equals: 4.
+	self assert: clone title equals: 'Astérix gladiateur'.
+	self assert: clone year equals: asterix4 year.
+	self assert: clone authors first identicalTo: asterix4 authors first.
+	self deny: presenter editor isNew.
+	self assert: (presenter albumList selectedItem hasAlbum: clone)
 ]
 
 { #category : 'tests - complete' }
@@ -79,6 +114,58 @@ CBSeriesPresenterTest >> testListsSeriesFiltered [
 	self assert: presenter displayedSeries asArray equals: { asterix }
 ]
 
+{ #category : 'tests - new album' }
+CBSeriesPresenterTest >> testMenusAreEmptyWithoutSeries [
+
+	| presenter |
+	presenter := CBSeriesPresenter newApplication: app.
+	self assertEmpty: presenter seriesMenu menuGroups first menuItems.
+	self assertEmpty: presenter albumMenu menuGroups first menuItems
+]
+
+{ #category : 'tests - new album' }
+CBSeriesPresenterTest >> testNewAlbumFollowsTheSelectedAlbum [
+
+	| presenter added size |
+	size := asterix albums size.
+	presenter := CBSeriesPresenter newApplication: app.
+	presenter selectSeries: asterix.
+	presenter selectAlbum: asterix4.
+	presenter newAlbumInSelectedSeries.
+	added := presenter editor album.
+	self assert: asterix albums size equals: size + 1.
+	self assert: (asterix albums includes: added).
+	self assert: added number equals: 10.
+	self assert: added authors first identicalTo: asterix4 authors first.
+	self assert: added publisher identicalTo: asterix4 publisher.
+	self assert: presenter isShowingEditor.
+	self deny: presenter editor isNew.
+	self assert: presenter editor numberField text equals: '10'.
+	self assertEmpty: presenter editor titleField text.
+	self assert: (presenter albumList selectedItem hasAlbum: added)
+]
+
+{ #category : 'tests - new album' }
+CBSeriesPresenterTest >> testNoCloneOnAMissingNumberLine [
+
+	| presenter |
+	presenter := CBSeriesPresenter newApplication: app.
+	presenter selectSeries: asterix.
+	presenter albumList selectIndex: 2.
+	self assert: presenter albumList selectedItem isPlaceholder.
+	self deny: ((presenter albumMenu menuGroups first menuItems collect: [ :each | each name ]) includes: 'Clone album')
+]
+
+{ #category : 'tests - remove' }
+CBSeriesPresenterTest >> testNoRemoveOnAMissingNumberLine [
+
+	| presenter |
+	presenter := CBSeriesPresenter newApplication: app.
+	presenter selectSeries: asterix.
+	presenter albumList selectIndex: 2.
+	self deny: ((presenter albumMenu menuGroups first menuItems collect: [ :each | each name ]) includes: 'Remove album')
+]
+
 { #category : 'tests' }
 CBSeriesPresenterTest >> testNoSelectionShowsNothing [
 
@@ -105,6 +192,35 @@ CBSeriesPresenterTest >> testRefreshKeepsSelectionAndShowsNewAlbum [
 	self assert: presenter displayedLines size equals: 3
 ]
 
+{ #category : 'tests - remove' }
+CBSeriesPresenterTest >> testRemoveMenuKeepsTheAlbumWhenNotConfirmed [
+
+	| presenter size |
+	size := asterix albums size.
+	app confirmAnswer: false.
+	presenter := CBSeriesPresenter newApplication: app.
+	presenter selectSeries: asterix.
+	presenter selectAlbum: asterix4.
+	presenter removeSelectedAlbum.
+	self assert: asterix albums size equals: size.
+	self assert: (asterix albums includes: asterix4)
+]
+
+{ #category : 'tests - remove' }
+CBSeriesPresenterTest >> testRemoveMenuRemovesTheClickedAlbum [
+
+	| presenter item size |
+	size := asterix albums size.
+	presenter := CBSeriesPresenter newApplication: app.
+	presenter selectSeries: asterix.
+	presenter selectAlbum: asterix4.
+	item := presenter albumMenu menuGroups first menuItems detect: [ :each | each name = 'Remove album' ].
+	item performMenuActionWith: nil.
+	self assert: asterix albums size equals: size - 1.
+	self deny: (asterix albums includes: asterix4).
+	presenter displayedLines do: [ :each | self deny: (each hasAlbum: asterix4) ]
+]
+
 { #category : 'tests - editor' }
 CBSeriesPresenterTest >> testSaveEditedAlbum [
 
@@ -128,6 +244,37 @@ CBSeriesPresenterTest >> testSaveIsDisabledUntilAnAlbumIsSelected [
 	presenter selectSeries: asterix.
 	presenter selectAlbum: asterix4.
 	self assert: presenter saveButton isEnabled
+]
+
+{ #category : 'tests - new album' }
+CBSeriesPresenterTest >> testSavingACloneAddsASecondAlbum [
+
+	| presenter clone |
+	presenter := CBSeriesPresenter newApplication: app.
+	presenter selectSeries: asterix.
+	presenter selectAlbum: asterix4.
+	presenter cloneSelectedAlbum.
+	clone := presenter editor album.
+	presenter editor yearField text: '2020'.
+	self assert: presenter saveEditedAlbum.
+	self assert: clone year equals: 2020.
+	self deny: asterix4 year equals: 2020
+]
+
+{ #category : 'tests - new album' }
+CBSeriesPresenterTest >> testSavingTheNewAlbumAddsItToTheSeries [
+
+	| presenter added |
+	presenter := CBSeriesPresenter newApplication: app.
+	presenter selectSeries: asterix.
+	presenter selectAlbum: asterix4.
+	presenter newAlbumInSelectedSeries.
+	added := presenter editor album.
+	presenter editor titleField text: 'La Zizanie'.
+	self assert: presenter saveEditedAlbum.
+	self assert: added title equals: 'La Zizanie'.
+	self assert: presenter editor album identicalTo: added.
+	self assert: (presenter albumList selectedItem hasAlbum: added)
 ]
 
 { #category : 'tests' }
@@ -182,6 +329,57 @@ CBSeriesPresenterTest >> testSelectingAnotherSeriesEditsItsFirstAlbum [
 	self assert: presenter albumList selectedItem identicalTo: firstLine.
 	firstLine withAlbumDo: [ :album | self assert: presenter editor album identicalTo: album ].
 	self assert: presenter editor album series identicalTo: gaston1 series
+]
+
+{ #category : 'tests - new album' }
+CBSeriesPresenterTest >> testSeriesMenuCreatesAnAlbumLikeTheLastOne [
+
+	| presenter item last |
+	presenter := CBSeriesPresenter newApplication: app.
+	presenter selectSeries: asterix.
+	last := asterix sortedAlbums last.
+	item := presenter seriesMenu menuGroups first menuItems first.
+	self assert: item name equals: 'New album in this series'.
+	item performMenuActionWith: nil.
+	self assert: presenter editor album series identicalTo: asterix.
+	self assert: (presenter editor album authors asArray collect: #name) equals: (last authors asArray collect: #name)
+]
+
+{ #category : 'tests - remove' }
+CBSeriesPresenterTest >> testSeriesMenuKeepsTheSeriesWhenNotConfirmed [
+
+	| presenter |
+	app confirmAnswer: false.
+	presenter := CBSeriesPresenter newApplication: app.
+	presenter selectSeries: asterix.
+	presenter removeSelectedSeries.
+	self assert: (library hasSeriesNamed: 'Astérix').
+	self assert: (library owned albums includes: asterix4)
+]
+
+{ #category : 'tests - remove' }
+CBSeriesPresenterTest >> testSeriesMenuRemovesTheSeries [
+
+	| presenter item |
+	presenter := CBSeriesPresenter newApplication: app.
+	presenter selectSeries: asterix.
+	item := presenter seriesMenu menuGroups first menuItems detect: [ :each | each name = 'Remove series' ].
+	item performMenuActionWith: nil.
+	self deny: (library hasSeriesNamed: 'Astérix').
+	self deny: (library owned albums includes: asterix4).
+	self deny: (presenter displayedSeries includes: asterix).
+	self
+		assert: (app messages anySatisfy: [ :each | each includesSubstring: 'Astérix' ])
+		description: 'the confirmation names the series'
+]
+
+{ #category : 'tests - selection' }
+CBSeriesPresenterTest >> testSeriesPresenterOnAnAlbumSelectsItsSeriesAndIt [
+
+	| presenter |
+	presenter := app seriesPresenterOn: asterix4.
+	self assert: presenter selectedSeries identicalTo: asterix.
+	self assert: (presenter albumList selectedItem hasAlbum: asterix4)
 ]
 
 { #category : 'tests - complete' }

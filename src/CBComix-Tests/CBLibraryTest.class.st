@@ -236,6 +236,31 @@ CBLibraryTest >> testRemoveAlbumUnregistersFromSeries [
 	self assert: (library seriesNamed: 'Gaston') albums isEmpty
 ]
 
+{ #category : 'tests' }
+CBLibraryTest >> testRemoveSeriesRemovesItsAlbums [
+
+	| asterix gaston |
+	asterix := library seriesNamed: 'Astérix'.
+	gaston := library seriesNamed: 'Gaston'.
+	library addAlbum: (CBAlbum new
+			 series: asterix;
+			 number: 1;
+			 yourself).
+	library addAlbum: (CBAlbum new
+			 series: asterix;
+			 number: 2;
+			 yourself).
+	library addAlbum: (CBAlbum new
+			 series: gaston;
+			 number: 1;
+			 yourself).
+	library removeSeries: asterix.
+	self deny: (library hasSeriesNamed: 'Astérix').
+	self assert: library owned size equals: 1.
+	library owned albums do: [ :each | self assert: each series identicalTo: gaston ].
+	self assertEmpty: asterix albums
+]
+
 { #category : 'tests - authors' }
 CBLibraryTest >> testRemoveUnusedAuthors [
 

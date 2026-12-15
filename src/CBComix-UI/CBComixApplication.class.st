@@ -18,7 +18,7 @@ CBComixApplication exampleLookupAndSeries
 
 ## Usage
 
-1. `CBComixApplication class>>default` is the application of the Comix world menu entries (`menuCommandOn:`): it works on the remembered folder (by default `~/Documents/Comix`), so its windows refresh each other. `CBComixApplication default run` opens its launcher. `CBComixApplication class>>reset` forgets it, so that the next one reads the preferences again.
+1. `CBComixApplication class>>default` is the application of the Comix world menu entries (`menuCommandOn:`): it works on the remembered folder (by default `~/Documents/Comix`), so its windows refresh each other. `CBComixApplication default run` opens its launcher. Closing the editor of new albums (`openNewAlbumEditor`) opens the series window on the last album created. `CBComixApplication class>>reset` forgets it, so that the next one reads the preferences again.
 2. `CBComixApplication onFolder: aFolder` works on the library of a folder; `CBComixApplication on: aLibrary` works on a library without saving it. Opening a folder makes its library `CBLibrary current`.
 3. Presenters reach me as their application and subscribe with `whenLibraryChangedDo:for:`; they unsubscribe (`unsubscribe:`) when their window closes.
 4. `libraryFolder:` (the Preferences… menu entry) switches to another folder. `importXMLFile:` (the Import XML button and menu entry, through `chooseXMLFileToImport`, on a file chosen from my library folder, or from the image directory when I have none) replaces my library after confirmation and saves it as a new version.
@@ -189,6 +189,34 @@ CBComixApplication class >> reset [
 	default := nil
 ]
 
+{ #category : 'actions' }
+CBComixApplication >> addAlbumIn: aSeries like: anAlbum [
+	"Add to my library a new album of aSeries, numbered after its last album, sharing the authors, publisher and original state of anAlbum (nil for none). Its title is left to the user. Answer it"
+
+	| album |
+	album := CBAlbum new.
+	album
+		series: aSeries;
+		number: aSeries nextNumber.
+	anAlbum ifNotNil: [
+			album
+				publisher: anAlbum publisher;
+				isOriginal: anAlbum isOriginal.
+			anAlbum authors do: [ :each | album addAuthor: each ] ].
+	^ self addNewAlbum: album
+]
+
+{ #category : 'private' }
+CBComixApplication >> addNewAlbum: anAlbum [
+
+	anAlbum
+		entryNumber: library nextEntryNumber;
+		entryDate: Date today.
+	library addAlbum: anAlbum.
+	self announceChange.
+	^ anAlbum
+]
+
 { #category : 'announcements' }
 CBComixApplication >> announceChange [
 	"Save my library after a change, then refresh my windows"
@@ -221,6 +249,24 @@ CBComixApplication >> chooseXMLFileToImport [
 		             openModal.
 	(selection isNil or: [ selection isEmpty ]) ifTrue: [ ^ false ].
 	^ self importXMLFile: selection first asFileReference
+]
+
+{ #category : 'actions' }
+CBComixApplication >> cloneAlbum: anAlbum [
+	"Add to my library a copy of anAlbum, another edition for example. Answer it"
+
+	| album |
+	album := CBAlbum new.
+	album
+		series: anAlbum series;
+		number: anAlbum number;
+		title: anAlbum title;
+		year: anAlbum year;
+		publisher: anAlbum publisher;
+		isOriginal: anAlbum isOriginal;
+		notes: anAlbum notes.
+	anAlbum authors do: [ :each | album addAuthor: each ].
+	^ self addNewAlbum: album
 ]
 
 { #category : 'actions' }
@@ -357,10 +403,13 @@ CBComixApplication >> openLookup [
 
 { #category : 'opening' }
 CBComixApplication >> openNewAlbumEditor [
+	"Open the editor of new albums; once closed, show the last album created in its series"
 
-	^ self newAlbumEditor
-		  openModal;
-		  yourself
+	| editor |
+	editor := self newAlbumEditor.
+	editor openModal.
+	editor lastCreatedAlbum ifNotNil: [ :album | (self seriesPresenterOn: album) open ].
+	^ editor
 ]
 
 { #category : 'opening' }
@@ -399,6 +448,18 @@ CBComixApplication >> removeAlbum: anAlbum [
 
 	(self confirm: 'Remove ' , anAlbum displayString , '?') ifFalse: [ ^ false ].
 	library removeAlbum: anAlbum.
+	self announceChange.
+	^ true
+]
+
+{ #category : 'actions' }
+CBComixApplication >> removeSeries: aSeries [
+	"Remove aSeries and all its albums after confirmation. Answer whether it was removed"
+
+	(self confirm: ('Remove the series ''{1}'' and its {2}?' format: {
+				  aSeries name.
+				  (self class count: aSeries albums size of: 'album') })) ifFalse: [ ^ false ].
+	library removeSeries: aSeries.
 	self announceChange.
 	^ true
 ]
@@ -482,6 +543,16 @@ CBComixApplication >> series: aSeries complete: aBoolean [
 	aSeries isComplete = aBoolean ifTrue: [ ^ self ].
 	aSeries isComplete: aBoolean.
 	self announceChange
+]
+
+{ #category : 'opening' }
+CBComixApplication >> seriesPresenterOn: anAlbum [
+	"Answer a series presenter showing the series of anAlbum, with anAlbum selected"
+
+	^ (CBSeriesPresenter newApplication: self)
+		  selectSeries: anAlbum series;
+		  selectAlbum: anAlbum;
+		  yourself
 ]
 
 { #category : 'initialization' }
