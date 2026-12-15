@@ -60,6 +60,15 @@ CBAuthorTest >> testNamedWithoutFirstName [
 ]
 
 { #category : 'tests' }
+CBAuthorTest >> testNamesInSplitsOnAnd [
+
+	self assert: (CBAuthor namesIn: 'Mignola, Mike and Arcudi, John') equals: #( 'Mignola, Mike' 'Arcudi, John' ).
+	self assert: (CBAuthor namesIn: ' Hermann  and Yves ') equals: #( 'Hermann' 'Yves' ).
+	self assert: (CBAuthor namesIn: 'Franquin') equals: #( 'Franquin' ).
+	self assertEmpty: (CBAuthor namesIn: '  ')
+]
+
+{ #category : 'tests' }
 CBAuthorTest >> testPrintOn [
 
 	self assert: (CBAuthor named: 'Goscinny, René') printString equals: 'a CBAuthor (Goscinny, René)'

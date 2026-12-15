@@ -40,6 +40,13 @@ CBAuthorsPresenterTest >> testAlbumCounts [
 	self assert: (authors albumCountOf: typo) equals: 1
 ]
 
+{ #category : 'tests - remove' }
+CBAuthorsPresenterTest >> testAuthorMenuIsEmptyWithoutSelection [
+
+	authors table unselectAll.
+	self assertEmpty: authors authorMenu menuGroups first menuItems
+]
+
 { #category : 'tests' }
 CBAuthorsPresenterTest >> testFieldsShowTheMostUsedSelectedAuthor [
 
@@ -69,6 +76,30 @@ CBAuthorsPresenterTest >> testFilterIgnoresCaseAndAccents [
 CBAuthorsPresenterTest >> testListsAllAuthorsByName [
 
 	self assert: self displayedNames equals: #( 'Franquin' 'Franquyn' 'Goscinny' 'Uderzo' )
+]
+
+{ #category : 'tests - remove' }
+CBAuthorsPresenterTest >> testRemoveKeepsTheAuthorWhenNotConfirmed [
+
+	app confirmAnswer: false.
+	authors table selectItems: { typo }.
+	authors removeSelectedAuthors.
+	self assert: (library hasAuthorNamed: 'Franquyn').
+	self denyEmpty: (library albumsOfAuthor: typo)
+]
+
+{ #category : 'tests - remove' }
+CBAuthorsPresenterTest >> testRemoveMenuRemovesTheSelectedAuthors [
+
+	| item album |
+	album := (library albumsOfAuthor: typo) anyOne.
+	authors table selectItems: { typo }.
+	item := authors authorMenu menuGroups first menuItems detect: [ :each | each name = 'Remove author' ].
+	item performMenuActionWith: nil.
+	self deny: (library hasAuthorNamed: 'Franquyn').
+	self deny: (album authors includes: typo).
+	self deny: (authors displayedAuthors includes: typo).
+	self assert: (app messages last includesSubstring: 'Franquyn')
 ]
 
 { #category : 'tests' }

@@ -63,9 +63,11 @@ CBXMLImporter class >> on: aLibrary [
 
 { #category : 'parsing' }
 CBXMLImporter >> authorNamesFrom: aString [
+	"Answer the author names of an authors attribute, separated by ' and '. Historical files without ' and ' nor comma separate them by spaces"
 
-	(format = '2' or: [ aString includesSubstring: ',' ]) ifFalse: [ ^ aString substrings ].
-	^ ((' and ' split: aString) collect: [ :each | each trimBoth ]) reject: [ :each | each isEmpty ]
+	(format = '2' or: [ (aString includesSubstring: ',') or: [ aString includesSubstring: ' and ' ] ]) ifFalse: [
+		^ aString substrings ].
+	^ CBAuthor namesIn: aString
 ]
 
 { #category : 'parsing' }

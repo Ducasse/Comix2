@@ -12,7 +12,7 @@ CBLibrary exampleSample
 ## Design Rationale
 
 - Series, authors and publishers are shared through registries keyed by a normalized name (`CBLibrary class>>normalize:`: trimmed, lowercase), so that two albums of the same series point to the very same `CBSeries`. Accents are kept in the key on purpose: 'Asterix' and 'Astérix' are different registry entries; accent folding (`searchNormalize:`) is used for searching only.
-- Authors are identified by last and first name (`CBAuthor`). `renameAuthor:lastName:firstName:` fixes a name in all the albums of an author, merging it into the author that already has that name (`mergeAuthor:into:`); `suspectedDuplicateAuthors` finds the authors that are probably the same person, for `CBAuthorsPresenter`.
+- Authors are identified by last and first name (`CBAuthor`). `renameAuthor:lastName:firstName:` fixes a name in all the albums of an author, merging it into the author that already has that name (`mergeAuthor:into:`); `removeAuthor:` removes an author from its albums and forgets it; `suspectedDuplicateAuthors` finds the authors that are probably the same person, for `CBAuthorsPresenter`.
 - `removeSeries:` removes a series with all its owned albums; the wanted list keeps its entries.
 - The wanted list shares nothing with the owned collection: a wanted album is plain text until `acquire:` turns it into a `CBAlbum` registered in the owned collection.
 - Projections are derived data: `rebuildProjections` recomputes one per tag from the owned collection, and STON persistence skips them (`stonAllInstVarNames`).
@@ -480,6 +480,14 @@ CBLibrary >> removeAlbum: anAlbum [
 
 	owned remove: anAlbum.
 	anAlbum series removeAlbum: anAlbum
+]
+
+{ #category : 'authors' }
+CBLibrary >> removeAuthor: anAuthor [
+	"Remove anAuthor from all its albums and forget it"
+
+	(self albumsOfAuthor: anAuthor) do: [ :each | each removeAuthor: anAuthor ].
+	self unregisterAuthor: anAuthor
 ]
 
 { #category : 'removing' }

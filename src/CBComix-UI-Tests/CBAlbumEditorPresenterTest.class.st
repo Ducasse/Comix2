@@ -246,3 +246,14 @@ CBAlbumEditorPresenterTest >> testSaveRequiresSeries [
 	self assert: library owned size equals: 5.
 	self assert: app messages size equals: 1
 ]
+
+{ #category : 'tests - authors' }
+CBAlbumEditorPresenterTest >> testTypingSeveralAuthorsSeparatedByAnd [
+
+	| editor |
+	editor := app newAlbumEditor.
+	editor authorField text: 'Mignola, Mike and Arcudi, John'.
+	editor addPendingAuthor.
+	self assert: editor authorNames equals: #( 'Mignola, Mike' 'Arcudi, John' ).
+	self assert: (editor authors collect: [ :each | each firstName ] as: Array) equals: #( 'Mike' 'John' )
+]

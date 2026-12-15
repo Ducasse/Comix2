@@ -236,6 +236,26 @@ CBLibraryTest >> testRemoveAlbumUnregistersFromSeries [
 	self assert: (library seriesNamed: 'Gaston') albums isEmpty
 ]
 
+{ #category : 'tests - authors' }
+CBLibraryTest >> testRemoveAuthorRemovesItFromItsAlbums [
+
+	| asterix goscinny uderzo album |
+	asterix := library seriesNamed: 'Astérix'.
+	goscinny := library authorNamed: 'Goscinny'.
+	uderzo := library authorNamed: 'Uderzo'.
+	album := CBAlbum new
+		         series: asterix;
+		         number: 1;
+		         yourself.
+	album
+		addAuthor: goscinny;
+		addAuthor: uderzo.
+	library addAlbum: album.
+	library removeAuthor: goscinny.
+	self deny: (library hasAuthorNamed: 'Goscinny').
+	self assert: album authors asArray equals: { uderzo }
+]
+
 { #category : 'tests' }
 CBLibraryTest >> testRemoveSeriesRemovesItsAlbums [
 

@@ -101,14 +101,20 @@ CBAlbumEditorPresenter class >> integerFrom: aString [
 ]
 
 { #category : 'authors' }
-CBAlbumEditorPresenter >> addPendingAuthor [
-	"Move the name typed in the author field to the author list, as an author"
+CBAlbumEditorPresenter >> addAuthorNamed: aString [
+	"Add the author named aString to the author list, unless an author of that name is already there"
 
 	| author |
-	authorField text asString trimBoth ifEmpty: [ ^ self ].
-	author := self authorFor: authorField text asString.
+	author := self authorFor: aString.
 	(self authors anySatisfy: [ :each | (CBLibrary normalize: each name) = (CBLibrary normalize: author name) ]) ifFalse: [
-		authorList items: (self authors copyWith: author) ].
+		authorList items: (self authors copyWith: author) ]
+]
+
+{ #category : 'authors' }
+CBAlbumEditorPresenter >> addPendingAuthor [
+	"Move the names typed in the author field to the author list, as authors. Several names are separated by ' and '"
+
+	(CBAuthor namesIn: authorField text asString) do: [ :each | self addAuthorNamed: each ].
 	authorField text: ''
 ]
 

@@ -1,7 +1,7 @@
 "
 I represent an author of albums: a last name and a first name, which may be empty (pen names such as Franquin). The two identify me: there is a single author per name in a library, shared by all the albums of this author.
 
-My `name` is written 'Last, First', or 'Last' when I have no first name, as in the XML files; `named:` reads it back.
+My `name` is written 'Last, First', or 'Last' when I have no first name, as in the XML files; `named:` reads it back. Several names are separated by ' and ' ('Mignola, Mike and Arcudi, John'): `namesIn:` splits them, for the importer and the album editor.
 
 ## Examples
 
@@ -72,6 +72,13 @@ CBAuthor class >> named: aString [
 	^ self new
 		  name: aString;
 		  yourself
+]
+
+{ #category : 'parsing' }
+CBAuthor class >> namesIn: aString [
+	"Answer the author names of aString, separated by ' and ': 'Mignola, Mike and Arcudi, John' has two"
+
+	^ ((' and ' split: aString) collect: [ :each | each trimBoth ] as: Array) reject: [ :each | each isEmpty ]
 ]
 
 { #category : 'merging' }

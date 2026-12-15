@@ -99,6 +99,23 @@ CBComixApplicationFolderTest >> testImportWithoutFolderStartsInTheImageDirectory
 ]
 
 { #category : 'tests' }
+CBComixApplicationFolderTest >> testLastSavedTimeIsTheTimeOfTheLatestVersion [
+
+	| folderApp |
+	self write: library in: root / 'Comix' as: 'BD.5.xml'.
+	folderApp := CBTestComixApplication onFolder: root / 'Comix'.
+	self assert: folderApp lastSavedTime equals: (root / 'Comix' / 'BD.5.xml') modificationTime.
+	folderApp save.
+	self assert: folderApp lastSavedTime equals: (root / 'Comix' / 'BD.6.xml') modificationTime
+]
+
+{ #category : 'tests' }
+CBComixApplicationFolderTest >> testLastSavedTimeWithoutFolder [
+
+	self assert: app lastSavedTime isNil
+]
+
+{ #category : 'tests' }
 CBComixApplicationFolderTest >> testLibraryFolderInMissingOrInvalidPreferences [
 
 	| preferences |

@@ -1,7 +1,7 @@
 "
 I am the tool to clean up and unify the authors of the library: a table of the authors (last name, first name, number of albums), filtered while typing, with the albums of the selected authors.
 
-""Suspected duplicates only"" shows the groups of authors that are probably the same person (`CBLibrary>>suspectedDuplicateAuthors`). I list all the selected authors with their album counts; the fields start with the most complete names: the last name of the one of most albums, and the first name of the one of most albums having one. Rename gives the names of the fields to all the selected authors: with one author it fixes a typo in all its albums, with several it merges them into one. ""Remove unused"" forgets the authors of no album.
+""Suspected duplicates only"" shows the groups of authors that are probably the same person (`CBLibrary>>suspectedDuplicateAuthors`). I list all the selected authors with their album counts; the fields start with the most complete names: the last name of the one of most albums, and the first name of the one of most albums having one. Rename gives the names of the fields to all the selected authors: with one author it fixes a typo in all its albums, with several it merges them into one. ""Remove unused"" forgets the authors of no album. The ""Remove author"" menu item removes the selected authors from all their albums, after confirmation.
 
 ## Examples
 
@@ -69,6 +69,22 @@ CBAuthorsPresenter class >> instanceWithTypos [
 CBAuthorsPresenter >> albumCountOf: anAuthor [
 
 	^ albumCounts at: anAuthor ifAbsent: [ 0 ]
+]
+
+{ #category : 'menus' }
+CBAuthorsPresenter >> authorMenu [
+	"Answer the menu of the authors table: removal of the selected authors"
+
+	| menu |
+	menu := self newMenu.
+	menu addGroup: [ :group |
+			table selectedItems ifNotEmpty: [
+					group addItem: [ :item |
+							item
+								name: 'Remove author';
+								help: 'Remove the selected authors from all their albums, after confirmation';
+								action: [ self removeSelectedAuthors ] ] ] ].
+	^ menu
 ]
 
 { #category : 'updating' }
@@ -225,7 +241,8 @@ CBAuthorsPresenter >> initializeTable [
 		addColumn: (SpStringTableColumn title: 'First name' evaluated: [ :author | author firstName ]);
 		addColumn: ((SpStringTableColumn title: 'Albums' evaluated: [ :author | (self albumCountOf: author) printString ])
 				 width: 60;
-				 yourself)
+				 yourself);
+		contextMenu: [ self authorMenu ]
 ]
 
 { #category : 'initialization' }
@@ -283,6 +300,13 @@ CBAuthorsPresenter >> refreshAuthors [
 	table items: listed.
 	table selectItems: (selected select: [ :each | listed includes: each ]).
 	self showSelection
+]
+
+{ #category : 'actions' }
+CBAuthorsPresenter >> removeSelectedAuthors [
+	"Remove the selected authors from their albums, after confirmation"
+
+	self application removeAuthors: table selectedItems asArray
 ]
 
 { #category : 'actions' }

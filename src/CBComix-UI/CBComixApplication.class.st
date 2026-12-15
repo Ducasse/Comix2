@@ -321,6 +321,14 @@ CBComixApplication >> initialize [
 ]
 
 { #category : 'accessing' }
+CBComixApplication >> lastSavedTime [
+	"Answer when the latest version of my library was written, nil when I have no folder or no version yet"
+
+	archive ifNil: [ ^ nil ].
+	^ archive latestFile ifNotNil: [ :file | file modificationTime ]
+]
+
+{ #category : 'accessing' }
 CBComixApplication >> library [
 
 	^ library
@@ -453,6 +461,23 @@ CBComixApplication >> removeAlbum: anAlbum [
 ]
 
 { #category : 'actions' }
+CBComixApplication >> removeAuthors: someAuthors [
+	"Remove someAuthors from all their albums and forget them, after confirmation. Answer whether they were removed"
+
+	| albums |
+	someAuthors ifEmpty: [ ^ false ].
+	albums := (someAuthors flatCollect: [ :each | library albumsOfAuthor: each ]) asIdentitySet.
+	(self confirm: ('Remove {1} ({2})? The albums keep their other authors.' format: {
+				  (someAuthors size = 1
+					   ifTrue: [ '''{1}''' format: { someAuthors anyOne name } ]
+					   ifFalse: [ self class count: someAuthors size of: 'author' ]).
+				  (self class count: albums size of: 'album') })) ifFalse: [ ^ false ].
+	someAuthors do: [ :each | library removeAuthor: each ].
+	self announceChange.
+	^ true
+]
+
+{ #category : 'actions' }
 CBComixApplication >> removeSeries: aSeries [
 	"Remove aSeries and all its albums after confirmation. Answer whether it was removed"
 
@@ -500,10 +525,13 @@ CBComixApplication >> renameAuthors: someAuthors lastName: aLastName firstName: 
 
 { #category : 'actions' }
 CBComixApplication >> save [
-	"Save the library now in the version of the current session, and tell the user where"
+	"Save the library now in the version of the current session, refresh my windows (the launcher shows when it was saved) and tell the user where"
 
+	| file |
 	archive ifNil: [ ^ self inform: 'The library has no folder: choose one in Preferences.' ].
-	self inform: 'Library saved in ' , (archive save: library on: Date today) basename
+	file := archive save: library on: Date today.
+	self announceRefresh.
+	self inform: 'Library saved in ' , file basename
 ]
 
 { #category : 'actions' }

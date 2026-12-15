@@ -1,5 +1,5 @@
 "
-I am the Comix toolbar: a small window with one button per tool of `CBComixApplication` (albums, series, new album, authors, import, preferences), and a summary of the library: how many albums and series, and the folder keeping it.
+I am the Comix toolbar: a small window with one button per tool of `CBComixApplication` (albums, series, new album, authors, import, preferences), and a summary of the library: how many albums and series, when it was last saved and the folder keeping it.
 
 ## Examples
 
@@ -55,6 +55,18 @@ CBLauncherPresenter class >> instanceSample [
 	^ self newApplication: CBComixApplication instanceSample
 ]
 
+{ #category : 'printing' }
+CBLauncherPresenter class >> savedTimeText: aDateAndTime [
+	"Answer 'saved 5 December 2026 09:07'"
+
+	^ 'saved {1} {2} {3} {4}:{5}' format: {
+			  aDateAndTime dayOfMonth.
+			  aDateAndTime monthName.
+			  aDateAndTime year.
+			  (aDateAndTime hour printPaddedWith: $0 to: 2).
+			  (aDateAndTime minute printPaddedWith: $0 to: 2) }
+]
+
 { #category : 'accessing' }
 CBLauncherPresenter >> buttons [
 
@@ -78,6 +90,18 @@ CBLauncherPresenter >> defaultLayout [
 		  add: row expand: false;
 		  add: folderLabel expand: false;
 		  yourself
+]
+
+{ #category : 'accessing' }
+CBLauncherPresenter >> folderText [
+	"Answer when the library was last saved and where, or that it is not saved"
+
+	| folder |
+	folder := self application libraryFolder ifNil: [ ^ 'library not saved' ].
+	^ self application lastSavedTime ifNil: [ folder fullName ] ifNotNil: [ :time |
+			  '{1} — {2}' format: {
+					  (self class savedTimeText: time).
+					  folder fullName } ]
 ]
 
 { #category : 'initialization' }
@@ -111,12 +135,12 @@ CBLauncherPresenter >> refresh [
 
 { #category : 'accessing' }
 CBLauncherPresenter >> summaryText [
-	"Answer the size of the library and the folder keeping it"
+	"Answer the size of the library, when it was last saved and the folder keeping it"
 
 	| library |
 	library := self application library.
 	^ '{1}, {2} — {3}' format: {
 			  (CBComixApplication count: library owned size of: 'album').
 			  (CBComixApplication count: library allSeries size of: 'series' plural: 'series').
-			  (self application libraryFolder ifNil: [ 'library not saved' ] ifNotNil: [ :folder | folder fullName ]) }
+			  self folderText }
 ]

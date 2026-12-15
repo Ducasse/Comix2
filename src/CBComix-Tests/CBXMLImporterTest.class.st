@@ -45,6 +45,13 @@ CBXMLImporterTest >> testAuthorNamesHistoricalFormat [
 ]
 
 { #category : 'tests' }
+CBXMLImporterTest >> testAuthorNamesHistoricalFormatWithAndButNoComma [
+
+	self assert: (importer authorNamesFrom: 'Hermann and Yves') asArray equals: #( 'Hermann' 'Yves' ).
+	self assert: (importer authorNamesFrom: 'Van Hamme and Rosinski') asArray equals: #( 'Van Hamme' 'Rosinski' )
+]
+
+{ #category : 'tests' }
 CBXMLImporterTest >> testDateFrom [
 
 	self assert: (importer dateFrom: '25 March 2006') equals: (Date year: 2006 month: 3 day: 25).
